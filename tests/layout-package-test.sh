@@ -109,6 +109,13 @@ snapshot "$roundtrip" > "$TMP/roundtrip.after"
 cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after" || fail "round trip changed original paths, bytes, or links"
 [ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
 
+empty="$TMP/empty-parents/app-home"
+mkdir -p "$empty/layouts" "$empty/mods"
+package=$(extract_package "$TMP/empty-parents/extract")
+HOME="$TMP/empty-parents/fake-home" HERDR_APP_HOME="$empty" "$package/install.sh"
+HOME="$TMP/empty-parents/fake-home" HERDR_APP_HOME="$empty" "$package/uninstall.sh"
+[ -d "$empty/layouts" ] && [ -d "$empty/mods" ] || fail "uninstall removed pre-existing empty directories"
+
 for collision in layout mod; do
   home="$TMP/collision-$collision/app-home"
   seed_home "$home"

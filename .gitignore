@@ -1,4 +1,5 @@
 .herdr-dev/
 .artifacts/
+dist/
 .superpowers/sdd/
 .worktrees/
