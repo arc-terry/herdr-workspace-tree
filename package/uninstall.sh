@@ -14,7 +14,13 @@ fail() {
 }
 
 safe_path() {
-  [ ! -L "$1" ] || fail "refusing symlinked path: $1"
+  path=$1
+  while [ "$path" != / ]; do
+    [ ! -L "$path" ] || fail "refusing symlinked path: $path"
+    parent=$(dirname -- "$path")
+    [ "$parent" != "$path" ] || break
+    path=$parent
+  done
 }
 
 valid_path() {

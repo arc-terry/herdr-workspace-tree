@@ -38,16 +38,18 @@ tar -xzf dist/customer-layout.tar.gz
 ./customer-layout/install.sh
 ```
 
-Use an explicit isolated target instead:
+Use an explicit isolated target instead (the physical path avoids symlinked system temp aliases):
 
 ```sh
-HERDR_APP_HOME=/tmp/herdr-layout-test ./customer-layout/install.sh
+target=$(mktemp -d)
+target=$(CDPATH= cd -- "$target" && pwd -P)
+HERDR_APP_HOME="$target" ./customer-layout/install.sh
 ```
 
 Uninstall from the same target:
 
 ```sh
-HERDR_APP_HOME=/tmp/herdr-layout-test ./customer-layout/uninstall.sh
+HERDR_APP_HOME="$target" ./customer-layout/uninstall.sh
 ```
 
 After installation, the user may choose `customer` in Herdr themselves. The package intentionally does not run `herdr-app`, `layout.switch`, or `sync-dev.sh`.

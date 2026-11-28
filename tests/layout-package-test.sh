@@ -3,6 +3,7 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 TMP=$(mktemp -d)
+TMP=$(CDPATH= cd -- "$TMP" && pwd -P)
 ARCHIVE="$ROOT/dist/customer-layout.tar.gz"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
@@ -146,6 +147,15 @@ if HOME="$TMP/symlink-home/fake-home" HERDR_APP_HOME="$TMP/symlink-home/app-home
   fail "install followed symlinked app home"
 fi
 [ ! -e "$real_home/layouts/customer.json" ] || fail "symlinked app home wrote outside target"
+
+outside="$TMP/symlink-ancestor/outside"
+mkdir -p "$outside"
+ln -s "$outside" "$TMP/symlink-ancestor/redirect"
+package=$(extract_package "$TMP/symlink-ancestor/extract")
+if HOME="$TMP/symlink-ancestor/fake-home" HERDR_APP_HOME="$TMP/symlink-ancestor/redirect/app-home" "$package/install.sh"; then
+  fail "install followed a symlinked app-home ancestor"
+fi
+[ ! -e "$outside/app-home/layouts/customer.json" ] || fail "symlinked app-home ancestor wrote outside target"
 
 for parent in layouts mods; do
   home="$TMP/symlink-$parent/app-home"
