@@ -18,12 +18,14 @@ HERDR_APP_HOME=/tmp/herdr-customer ./scripts/dev.sh
 
 ## Sync and validate
 
+Start the isolated app with `./scripts/dev.sh`, then use another terminal:
+
 ```sh
 ./scripts/sync-dev.sh
 ./scripts/check-mod.sh customer-sidebar
 ```
 
-`check-mod.sh` syncs the source, runs `herdr-app check`, requests `herdr-app status`, and writes a screenshot to `.artifacts/customer-sidebar.png`.
+`check-mod.sh` syncs the source, runs `herdr-app check`, requests `herdr-app status`, and writes a screenshot to `.artifacts/customer-sidebar.png`. It requires the isolated app to be running because `status` and `shot` connect to its app-home socket.
 
 Run the shell contract test with:
 
