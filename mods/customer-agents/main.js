@@ -68,6 +68,33 @@ const sortOf = () => SORTS.find((s) => s.id === shared("customer-agents.sort")) 
 const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
+// A child agent belongs to its parent's row, not to a second tab or Pinned section.
+// The caller passes only root agents here; withKids renders their live descendants.
+function customSections(spaces, roots, shells, panes) {
+  const group = (id, label) => ({ id, label, members: [], terminals: [] });
+  const sections = spaces.map(s => ({ ...group(`sp-${s.id}`, s.name), tabs: s.tabs.map(tab =>
+    group(`tab-${tab.id}`, tab.named || !/^\d+$/.test(tab.name) ? tab.name : `Tab ${tab.name}`)) }));
+  const bySpace = new Map(spaces.map((s, i) => [s.id, sections[i]]));
+  const byTab = new Map(spaces.flatMap((s, i) => s.tabs.map((tab, j) => [tab.id, [sections[i], sections[i].tabs[j]]])));
+  const other = { ...group('other-terminals', 'Other terminals'), tabs: [] };
+  sections.push(other);
+  function add(item, key, tabId, spaceId) {
+    let [section, tab] = byTab.get(tabId) ?? [bySpace.get(spaceId) ?? other];
+    if (!tab) {
+      if (!section.unassigned) {
+        section.unassigned = group(`unassigned-${section.id}`, 'No tab');
+        section.tabs.push(section.unassigned);
+      }
+      tab = section.unassigned;
+    }
+    section[key].push(item);
+    tab[key].push(item);
+  }
+  for (const a of roots) add(a, 'members', a.tab, a.space);
+  for (const s of shells) add(s, 'terminals', panes.get(s.address)?.tab ?? s.labels?.['herdr.tab'], s.labels?.['herdr.space']);
+  return sections.filter(s => s.members.length || s.terminals.length);
+}
+
 function duration(ms) {
   const m = Math.floor(ms / 60000);
   if (m < 1) return "<1m";
@@ -190,7 +217,7 @@ export default class Agents extends View {
     const on = k.address === shown;
     return h_flex()
       .id(`sub-${k.address}`)
-      .pl(39)
+      .pl(showAddress && !s.lines.length ? 32 : 39)
       .pr(8)
       .rounded(8)
       .h(26)
@@ -237,11 +264,11 @@ export default class Agents extends View {
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
     const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
-    list = list.filter((a) => a.pinned || !nested.has(a.address));
+    const custom = sort.id === "custom";
+    list = list.filter((a) => !nested.has(a.address) || (!custom && a.pinned));
     const tabCounts = new Map();
     for (const a of list) tabCounts.set(a.tab, (tabCounts.get(a.tab) ?? 0) + 1);
     const byPriority = sort.id === "priority";
-    const custom = sort.id === "custom";
     const direct = custom ? all.filter((terminal) => terminal.state === "live" && !terminal.parent && !this.listed.has(terminal.address) && !terminal.program?.agent) : [];
     // A helper's done is its own row's news: it doesn't pull a working parent out of Working.
     const kidRank = (k) => { const s = kidStatus(k, this.listed); return RANK[s === "done" ? "idle" : s] ?? 0; };
@@ -251,7 +278,7 @@ export default class Agents extends View {
     const pinned = list.filter((a) => a.pinned);
     const rest = list.filter((a) => !a.pinned);
     list = [...pinned, ...rest];
-    setAgentOrder(list.map((a) => a.address));
+    if (!custom || collapsed) setAgentOrder(list.map((a) => a.address));
 
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
@@ -350,11 +377,12 @@ export default class Agents extends View {
         .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
       // Under a space header the space goes without saying; an automatic tab number says nothing.
       // Without a space header above (priority, pinned) the row names its space.
-      const full = byPriority || isPinned;
-      const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
+      const full = !custom && (byPriority || isPinned);
+      const name = custom ? a.pane_name || a.program?.name || a.title || a.address : full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
       return h_flex()
         .id(`ag-${a.address}`)
         .px(8)
+        .when(custom, el => el.pl(32))
         .h(30)
         .flex_none()
         .rounded(8)
@@ -388,37 +416,26 @@ export default class Agents extends View {
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
     // space are next to each other in agents(), so neighbours make a group.
-    const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned, terminals: [] }] : [];
-    for (const a of rest) {
+    const terminalPanes = new Map(custom ? paneList.map(p => [p.terminal, p]) : []);
+    const groups = custom ? customSections(spaceList, list, direct, terminalPanes)
+      : pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned, terminals: [] }] : [];
+    if (custom && !collapsed) setAgentOrder(groups.flatMap(s => s.tabs.flatMap(tab => tab.members.map(a => a.address))));
+    if (!custom) for (const a of rest) {
       const r = rankOf(a) || RANK.idle;
       const id = byPriority ? `sec-${r}` : `sp-${a.space}`;
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(a);
       else groups.push({ id, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a], terminals: [] });
     }
-    const terminalPanes = new Map(custom ? paneList.map(p => [p.terminal, p]) : []);
-    if (custom) {
-      const tabSpaces = new Map(spaceList.flatMap(s => s.tabs.map(tab => [tab.id, s])));
-      const spaceById = new Map(spaceList.map(s => [s.id, s]));
-      for (const terminal of direct) {
-        const space = tabSpaces.get(terminalPanes.get(terminal.address)?.tab) ?? spaceById.get(terminal.labels?.["herdr.space"]);
-        const id = space ? `sp-${space.id}` : "other-terminals";
-        let group = groups.find((candidate) => candidate.id === id);
-        if (!group) {
-          group = { id, label: space?.name ?? "Other terminals", status: null, members: [], terminals: [] };
-          groups.push(group);
-        }
-        group.terminals.push(terminal);
-      }
-    }
 
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
-    const header = (g) => {
+    const header = (g, isTab) => {
       const open = !this.folded.has(g.id);
       const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
       const count = g.members.length + g.terminals.length;
       return h_flex()
         .id(g.id)
         .px(8)
+        .when(isTab, el => el.pl(20))
         .pt(8)
         .h(30)
         .flex_none()
@@ -440,9 +457,13 @@ export default class Agents extends View {
           .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim)));
     };
     const terminalRow = terminal => this.subRow(t, { t: terminal, lines: [] }, shown, false, true, terminalPanes.has(terminal.address));
-    const rows = collapsed
-      ? list.flatMap(withKids)
-      : groups.flatMap(g => this.folded.has(g.id) ? [header(g)] : [header(g), ...g.members.flatMap(withKids), ...g.terminals.map(terminalRow)]);
+    const groupRows = (g, isTab = false) => {
+      const heading = header(g, isTab);
+      if (this.folded.has(g.id)) return [heading];
+      if (g.tabs) return [heading, ...g.tabs.filter(tab => tab.members.length || tab.terminals.length).flatMap(tab => groupRows(tab, true))];
+      return [heading, ...g.members.flatMap(withKids), ...g.terminals.map(terminalRow)];
+    };
+    const rows = collapsed ? list.flatMap(withKids) : groups.flatMap(g => groupRows(g));
 
     return v_flex()
       .size_full()
