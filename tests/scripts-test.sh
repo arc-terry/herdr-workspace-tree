@@ -3,7 +3,12 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 TMP=$(mktemp -d)
-SOURCE_MOD="$ROOT/mods/scripts-test-mod"
+SOURCE_NAME="scripts-test-mod-$$"
+SOURCE_MOD="$ROOT/mods/$SOURCE_NAME"
+[ ! -e "$SOURCE_MOD" ] || {
+  printf 'test fixture path already exists: %s\n' "$SOURCE_MOD" >&2
+  exit 1
+}
 HAD_MODS=no
 [ -d "$ROOT/mods" ] && HAD_MODS=yes
 cleanup() {
@@ -33,18 +38,18 @@ EOF
 chmod +x "$TMP/bin/herdr-app"
 
 HERDR_APP_HOME="$TMP/home" "$ROOT/scripts/sync-dev.sh"
-[ -f "$TMP/home/mods/scripts-test-mod/mod.json" ] || fail "sync did not copy the module"
+[ -f "$TMP/home/mods/$SOURCE_NAME/mod.json" ] || fail "sync did not copy the module"
 for directory in mods layouts themes; do
   [ -f "$TMP/home/$directory/base.txt" ] || fail "sync deleted an unowned $directory artifact"
   [ ! -e "$TMP/home/$directory/stale-customer.txt" ] || fail "sync did not delete a stale customer $directory artifact"
 done
 
 : > "$TMP/calls"
-PATH="$TMP/bin:$PATH" CALLS="$TMP/calls" HERDR_APP_HOME="$TMP/home" "$ROOT/scripts/check-mod.sh" scripts-test-mod
+PATH="$TMP/bin:$PATH" CALLS="$TMP/calls" HERDR_APP_HOME="$TMP/home" "$ROOT/scripts/check-mod.sh" "$SOURCE_NAME"
 printf '%s\n' \
-  "check|$TMP/home/mods/scripts-test-mod|" \
+  "check|$TMP/home/mods/$SOURCE_NAME|" \
   'status|' \
-  "shot|$ROOT/.artifacts/scripts-test-mod.png|" > "$TMP/expected-calls"
+  "shot|$ROOT/.artifacts/$SOURCE_NAME.png|" > "$TMP/expected-calls"
 cmp -s "$TMP/expected-calls" "$TMP/calls" || fail "check-mod did not call Herdr with the isolated paths"
 
 : > "$TMP/calls"
