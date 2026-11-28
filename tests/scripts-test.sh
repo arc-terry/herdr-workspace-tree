@@ -3,7 +3,7 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 TMP=$(mktemp -d)
-SOURCE_MOD="$ROOT/mods/customer-test-mod"
+SOURCE_MOD="$ROOT/mods/scripts-test-mod"
 HAD_MODS=no
 [ -d "$ROOT/mods" ] && HAD_MODS=yes
 cleanup() {
@@ -19,9 +19,11 @@ fail() {
 
 mkdir -p "$SOURCE_MOD" "$TMP/bin" "$TMP/home/mods" "$TMP/home/layouts" "$TMP/home/themes"
 printf '%s\n' '{"place":"none"}' > "$SOURCE_MOD/mod.json"
-printf '%s\n' stale > "$TMP/home/mods/stale.txt"
-printf '%s\n' stale > "$TMP/home/layouts/stale.txt"
-printf '%s\n' stale > "$TMP/home/themes/stale.txt"
+for directory in mods layouts themes; do
+  printf '%s\n' base > "$TMP/home/$directory/base.txt"
+  printf '%s\n' stale > "$TMP/home/$directory/stale-customer.txt"
+  printf '%s\n' stale-customer.txt > "$TMP/home/.herdr-app-customer-$directory"
+done
 
 cat > "$TMP/bin/herdr-app" <<'EOF'
 #!/bin/sh
@@ -31,17 +33,18 @@ EOF
 chmod +x "$TMP/bin/herdr-app"
 
 HERDR_APP_HOME="$TMP/home" "$ROOT/scripts/sync-dev.sh"
-[ -f "$TMP/home/mods/customer-test-mod/mod.json" ] || fail "sync did not copy the module"
-[ ! -e "$TMP/home/mods/stale.txt" ] || fail "sync did not delete a stale mod artifact"
-[ ! -e "$TMP/home/layouts/stale.txt" ] || fail "sync did not delete a stale layout artifact"
-[ ! -e "$TMP/home/themes/stale.txt" ] || fail "sync did not delete a stale theme artifact"
+[ -f "$TMP/home/mods/scripts-test-mod/mod.json" ] || fail "sync did not copy the module"
+for directory in mods layouts themes; do
+  [ -f "$TMP/home/$directory/base.txt" ] || fail "sync deleted an unowned $directory artifact"
+  [ ! -e "$TMP/home/$directory/stale-customer.txt" ] || fail "sync did not delete a stale customer $directory artifact"
+done
 
 : > "$TMP/calls"
-PATH="$TMP/bin:$PATH" CALLS="$TMP/calls" HERDR_APP_HOME="$TMP/home" "$ROOT/scripts/check-mod.sh" customer-test-mod
+PATH="$TMP/bin:$PATH" CALLS="$TMP/calls" HERDR_APP_HOME="$TMP/home" "$ROOT/scripts/check-mod.sh" scripts-test-mod
 printf '%s\n' \
-  "check|$TMP/home/mods/customer-test-mod|" \
+  "check|$TMP/home/mods/scripts-test-mod|" \
   'status|' \
-  "shot|$ROOT/.artifacts/customer-test-mod.png|" > "$TMP/expected-calls"
+  "shot|$ROOT/.artifacts/scripts-test-mod.png|" > "$TMP/expected-calls"
 cmp -s "$TMP/expected-calls" "$TMP/calls" || fail "check-mod did not call Herdr with the isolated paths"
 
 : > "$TMP/calls"

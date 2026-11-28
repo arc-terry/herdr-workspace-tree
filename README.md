@@ -8,7 +8,7 @@ Customer-owned Herdr mods, layouts, and themes live here. The scripts use a disp
 ./scripts/dev.sh
 ```
 
-This syncs `mods/`, `layouts/`, and `themes/` to `.herdr-dev/`, then starts Herdr with `HERDR_APP_HOME=.herdr-dev`.
+This syncs customer artifacts to `.herdr-dev/` without deleting Herdr’s own default mods or layouts, then starts Herdr with `HERDR_APP_HOME=.herdr-dev`.
 
 Use another isolated home when needed:
 
