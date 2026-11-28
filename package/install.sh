@@ -18,6 +18,12 @@ safe_path() {
   [ ! -L "$1" ] || fail "refusing symlinked path: $1"
 }
 
+expected_manifest='layouts/customer.json
+mods/customer-agents/main.js
+mods/customer-agents/mod.json'
+[ -f "$PACKAGE/manifest.txt" ] && [ ! -L "$PACKAGE/manifest.txt" ] || fail "missing or unsafe package manifest"
+[ "$(cat "$PACKAGE/manifest.txt")" = "$expected_manifest" ] || fail "invalid package manifest"
+
 safe_path "$APP_HOME"
 [ ! -e "$APP_HOME" ] || [ -d "$APP_HOME" ] || fail "app home is not a directory: $APP_HOME"
 for directory in layouts mods; do

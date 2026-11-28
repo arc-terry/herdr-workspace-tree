@@ -83,15 +83,6 @@ EOF
 tar -tzf "$ARCHIVE" | LC_ALL=C sort > "$TMP/archive-contents"
 cmp -s "$TMP/expected-archive" "$TMP/archive-contents" || fail "archive includes unexpected runtime files"
 
-cat > "$TMP/herdr-app" <<'EOF'
-#!/bin/sh
-set -eu
-[ "$#" -eq 2 ] && [ "$1" = check ] || exit 2
-[ -f "$2/mod.json" ] && [ -f "$2/main.js" ] || exit 1
-printf 'checked %s\n' "$2" >> "$CHECK_LOG"
-EOF
-chmod +x "$TMP/herdr-app"
-
 roundtrip="$TMP/roundtrip/app-home"
 fake_home="$TMP/roundtrip/fake-home"
 seed_home "$roundtrip"
@@ -100,14 +91,19 @@ package=$(extract_package "$TMP/roundtrip/extract")
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/install.sh"
 cmp -s "$ROOT/layouts/customer.json" "$roundtrip/layouts/customer.json" || fail "installed layout differs from package source"
 cmp -s "$ROOT/mods/customer-agents/main.js" "$roundtrip/mods/customer-agents/main.js" || fail "installed mod differs from package source"
-: > "$TMP/check.log"
-PATH="$TMP:$PATH" CHECK_LOG="$TMP/check.log" HERDR_APP_HOME="$roundtrip" herdr-app check "$roundtrip/mods/customer-agents"
-printf 'checked %s/mods/customer-agents\n' "$roundtrip" > "$TMP/expected-check.log"
-cmp -s "$TMP/expected-check.log" "$TMP/check.log" || fail "packaged customer mod was not checked"
+HOME="$fake_home" HERDR_APP_HOME="$roundtrip" herdr-app check "$roundtrip/mods/customer-agents"
+[ -f "$roundtrip/mods/customer-agents/gpui-kit.d.ts" ] && [ -f "$roundtrip/mods/customer-agents/jsconfig.json" ] || fail "Herdr check did not generate its declared mod state"
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/uninstall.sh"
 snapshot "$roundtrip" > "$TMP/roundtrip.after"
-cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after" || fail "round trip changed original paths, bytes, or links"
+grep -v -e '^dir ./mods/customer-agents$' -e '^file ./mods/customer-agents/gpui-kit\.d\.ts ' -e '^file ./mods/customer-agents/jsconfig\.json ' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
+cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip changed original paths, bytes, or links outside Herdr-generated mod state"
 [ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
+
+invalid="$TMP/invalid-package/app-home"
+seed_home "$invalid"
+package=$(extract_package "$TMP/invalid-package/extract")
+printf '%s\n' layouts/customer.json > "$package/manifest.txt"
+assert_install_fails_unchanged "$invalid" "$package"
 
 empty="$TMP/empty-parents/app-home"
 mkdir -p "$empty/layouts" "$empty/mods"
