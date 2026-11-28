@@ -1,0 +1,59 @@
+# Customer layout package
+
+## Intent
+
+Create a portable local distribution of the merged `customer` layout. It must install only the customer-owned layout and runtime mod, leave Herdr's shipped mods as references, and never select a layout or edit ordinary user settings.
+
+## Sources
+
+- [Herdr desktop Layouts](https://herdr.dev/layouts), consulted 2026-11-29: a layout is a whole window; the share shape is `layouts/<name>.json` with needed `mods/`.
+- Herdr desktop `AGENTS.md`, **Layouts** and **Layouts and mods other people made** (read-only, consulted 2026-11-29): shipped layouts and mods are read-only; add a layout alongside existing layouts; copy only the layout and required mod folders; do not overwrite; validate mods with `herdr-app check`.
+
+## Design
+
+`./scripts/package-layout.sh` creates `dist/customer-layout.tar.gz`. The archive contains:
+
+- `layouts/customer.json`
+- `mods/customer-agents/` (`main.js` and `mod.json`)
+- `install.sh`, `uninstall.sh`, `manifest.txt`, and `README.md`
+
+The layout continues to reference Herdr-shipped `workspace-chrome`, `tabs`, `pane`, `files`, `changes`, and `workspace-status`; they are not copied, edited, or bundled. No settings, active-layout state, layout click state, or app-generated state is packaged.
+
+`install.sh` targets `$HERDR_APP_HOME` when set, otherwise `$HOME/.config/herdr-app`. It refuses an existing package installation, any destination collision, a symlinked target or parent, unsafe archive layout, or invalid package content before it creates directories or writes files. A successful install writes an owned checksum record under `.herdr-customer-layout/` in the selected app home.
+
+`uninstall.sh` uses that record and removes only installed files whose bytes still match the recorded checksums. It removes directories only with `rmdir`; edited files, added files, unrelated mods, links, layouts, settings, and all app-owned state remain. The normal uninstall removes the owned record too. If a record or installed file was manually altered, it remains rather than risking user data; the command reports that state.
+
+## Usage
+
+Build locally:
+
+```sh
+./scripts/package-layout.sh
+```
+
+Unpack and install into the ordinary app home (user-invoked; does not activate the layout):
+
+```sh
+tar -xzf dist/customer-layout.tar.gz
+./customer-layout/install.sh
+```
+
+Use an explicit isolated target instead:
+
+```sh
+HERDR_APP_HOME=/tmp/herdr-layout-test ./customer-layout/install.sh
+```
+
+Uninstall from the same target:
+
+```sh
+HERDR_APP_HOME=/tmp/herdr-layout-test ./customer-layout/uninstall.sh
+```
+
+After installation, the user may choose `customer` in Herdr themselves. The package intentionally does not run `herdr-app`, `layout.switch`, or `sync-dev.sh`.
+
+## Validation scope and limit
+
+Package round-trip tests use disposable temporary directories with fake `HOME` and `HERDR_APP_HOME`. They seed ordinary assets, settings, an unrelated mod, and links; install from the built archive; run `herdr-app check` against the packaged customer mod; then uninstall and compare the original tree's paths, bytes, and links. They also test collision refusal, edited-file preservation, extra-file preservation, and symlink refusal.
+
+Herdr can generate `layouts/.state/`, `view.json`, `shared.json`, `data/`, `installed.json`, `window.json`, and `windows.json` after a user selects or runs a layout. The package neither installs nor removes those files, so app-generated state is outside this package's ownership and uninstall scope.

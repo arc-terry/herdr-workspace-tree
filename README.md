@@ -20,6 +20,10 @@ HERDR_APP_HOME=/tmp/herdr-customer ./scripts/dev.sh
 
 In the running development window, select the `customer` layout. Its single **Workspace** panel shows **space → tab → terminal**. Click a space or tab name to switch to it; click its chevron to fold without switching. Shells are siblings of parent agents, child agents nest under their parent, and expanded rows show full terminal addresses, including remote machine prefixes. Use **+ New space** to create a space even when the tree is empty. Sort, Priority, Grouped by space, reordering, and machine-management controls are intentionally omitted.
 
+## Package the customer layout
+
+Build an opt-in local archive with `./scripts/package-layout.sh`. It never activates the layout; installation and isolated-target uninstall commands are in [the package guide](docs/layout-package.md).
+
 ## Sync and validate
 
 Start the isolated app with `./scripts/dev.sh`, then use another terminal:
