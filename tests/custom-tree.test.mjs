@@ -3,10 +3,18 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
 const host = {
-  spaces: () => [{ id: 's', name: 'project', tabs: [{ id: 'a', name: 'Build' }, { id: 'b', name: 'Shells' }] }],
+  spaces: () => [
+    { id: 's', name: 'project', tabs: [{ id: 'a', name: 'Build' }, { id: 'b', name: 'Empty tab' }] },
+    { id: 'empty', name: 'Empty space', tabs: [] },
+  ],
   agents: () => ['t1', 't2'].map(address => ({ address, space: 's', tab: 'a', pinned: address === 't2', program: { agent: true, name: 'Pi' } })),
-  terminals: () => ['t1', 't2', 't3', 'remote/t3'].map((address, i) => ({ address, state: 'live', parent: i === 1 ? 't1' : null, program: { agent: i < 2, name: i < 2 ? 'Pi' : 'zsh' } })),
-  panes: () => ['t1', 't2', 't3', 'remote/t3'].map((terminal, i) => ({ terminal, tab: i === 3 ? 'b' : 'a' })),
+  terminals: () => [
+    { address: 't1', state: 'live', program: { agent: true, name: 'Pi' } },
+    { address: 't2', state: 'live', parent: 't1', program: { agent: true, name: 'Pi' } },
+    { address: 't3', state: 'live', parent: 't1', program: { agent: false, name: 'zsh' } },
+    { address: 'remote/t4', state: 'live', program: { agent: false, name: 'zsh' } },
+  ],
+  panes: () => ['t1', 't2', 't3'].map(terminal => ({ terminal, tab: 'a' })),
   shared: () => 'custom', focused: () => null, layout: () => null, props: () => null, theme: () => ({}),
   setAgentOrder() {}, run() {}, setShared() {}, openOverlay() {}, closeOverlay() {}, window() {},
 };
@@ -39,9 +47,11 @@ function list(node) {
   return node.items.map(list).find(Boolean);
 }
 const ids = () => list(view.render()).items.map(el => el.rowId);
-assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sub-remote/t3']);
+const text = (node) => typeof node === 'string' ? [node] : node?.items?.flatMap(text) ?? [];
+assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-remote/t4']);
+assert.deepEqual(text(list(view.render())).filter(value => /^(?:t1|t2|t3|remote\/t4)$/.test(value)).sort(), ['remote/t4', 't1', 't2', 't3']);
 view.folded.add('t1');
-assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t3', 'tab-b', 'sub-remote/t3']);
+assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t3', 'tab-b', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-remote/t4']);
 view.folded.add('tab-a');
-assert.deepEqual(ids(), ['sp-s', 'tab-a', 'tab-b', 'sub-remote/t3']);
-console.log('PASS: tab hierarchy, pinned child deduplication, shell-only tab and folding');
+assert.deepEqual(ids(), ['sp-s', 'tab-a', 'tab-b', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-remote/t4']);
+console.log('PASS: complete Custom tree keeps empty host groups and separates child agents from shells');

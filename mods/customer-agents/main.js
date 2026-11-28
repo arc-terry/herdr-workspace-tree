@@ -71,13 +71,12 @@ const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 // A child agent belongs to its parent's row, not to a second tab or Pinned section.
 // The caller passes only root agents here; withKids renders their live descendants.
 function customSections(spaces, roots, shells, panes) {
-  const group = (id, label) => ({ id, label, members: [], terminals: [] });
-  const sections = spaces.map(s => ({ ...group(`sp-${s.id}`, s.name), tabs: s.tabs.map(tab =>
-    group(`tab-${tab.id}`, tab.named || !/^\d+$/.test(tab.name) ? tab.name : `Tab ${tab.name}`)) }));
+  const group = (id, label, host = {}) => ({ id, label, ...host, members: [], terminals: [] });
+  const sections = spaces.map(s => ({ ...group(`sp-${s.id}`, s.name, { spaceId: s.id }), tabs: s.tabs.map(tab =>
+    group(`tab-${tab.id}`, tab.named || !/^\d+$/.test(tab.name) ? tab.name : `Tab ${tab.name}`, { spaceId: s.id, tabId: tab.id })) }));
   const bySpace = new Map(spaces.map((s, i) => [s.id, sections[i]]));
   const byTab = new Map(spaces.flatMap((s, i) => s.tabs.map((tab, j) => [tab.id, [sections[i], sections[i].tabs[j]]])));
   const other = { ...group('other-terminals', 'Other terminals'), tabs: [] };
-  sections.push(other);
   function add(item, key, tabId, spaceId) {
     let [section, tab] = byTab.get(tabId) ?? [bySpace.get(spaceId) ?? other];
     if (!tab) {
@@ -92,7 +91,7 @@ function customSections(spaces, roots, shells, panes) {
   }
   for (const a of roots) add(a, 'members', a.tab, a.space);
   for (const s of shells) add(s, 'terminals', panes.get(s.address)?.tab ?? s.labels?.['herdr.tab'], s.labels?.['herdr.space']);
-  return sections.filter(s => s.members.length || s.terminals.length);
+  return [...sections, ...(other.members.length || other.terminals.length ? [other] : [])];
 }
 
 function duration(ms) {
@@ -200,7 +199,7 @@ export default class Agents extends View {
 
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
   tree(all, addr, lead = []) {
-    const kids = all.filter((k) => k.parent === addr && k.state === "live");
+    const kids = all.filter((k) => k.parent === addr && k.state === "live" && k.program?.agent);
     return kids.flatMap((k, i) => {
       const last = i === kids.length - 1;
       return [
@@ -269,7 +268,7 @@ export default class Agents extends View {
     const tabCounts = new Map();
     for (const a of list) tabCounts.set(a.tab, (tabCounts.get(a.tab) ?? 0) + 1);
     const byPriority = sort.id === "priority";
-    const direct = custom ? all.filter((terminal) => terminal.state === "live" && !terminal.parent && !this.listed.has(terminal.address) && !terminal.program?.agent) : [];
+    const direct = custom ? all.filter((terminal) => terminal.state === "live" && !this.listed.has(terminal.address) && !terminal.program?.agent) : [];
     // A helper's done is its own row's news: it doesn't pull a working parent out of Working.
     const kidRank = (k) => { const s = kidStatus(k, this.listed); return RANK[s === "done" ? "idle" : s] ?? 0; };
     const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => kidRank(s.t)))]));
@@ -460,7 +459,7 @@ export default class Agents extends View {
     const groupRows = (g, isTab = false) => {
       const heading = header(g, isTab);
       if (this.folded.has(g.id)) return [heading];
-      if (g.tabs) return [heading, ...g.tabs.filter(tab => tab.members.length || tab.terminals.length).flatMap(tab => groupRows(tab, true))];
+      if (g.tabs) return [heading, ...g.tabs.flatMap(tab => groupRows(tab, true))];
       return [heading, ...g.members.flatMap(withKids), ...g.terminals.map(terminalRow)];
     };
     const rows = collapsed ? list.flatMap(withKids) : groups.flatMap(g => groupRows(g));
