@@ -54,17 +54,6 @@
               }
             },
             {
-              "id": "customer-panel",
-              "type": "block",
-              "size": {
-                "px": 160
-              },
-              "min": 90,
-              "content": {
-                "mod": "customer-panel"
-              }
-            },
-            {
               "id": "agents",
               "type": "block",
               "size": {
@@ -72,7 +61,7 @@
               },
               "min": 90,
               "content": {
-                "mod": "agents"
+                "mod": "customer-agents"
               }
             }
           ]

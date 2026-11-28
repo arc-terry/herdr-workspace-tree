@@ -16,21 +16,26 @@ Use another isolated home when needed:
 HERDR_APP_HOME=/tmp/herdr-customer ./scripts/dev.sh
 ```
 
+## Customer layout
+
+In the running development window, select the `customer` layout. In its **Agents** panel, choose **Sort agents → Custom** to group agents and ordinary live terminals by space. Expanded rows show terminal addresses, including the machine prefix for remote terminals. Priority and Grouped by space remain available.
+
 ## Sync and validate
 
 Start the isolated app with `./scripts/dev.sh`, then use another terminal:
 
 ```sh
 ./scripts/sync-dev.sh
-./scripts/check-mod.sh customer-sidebar
+HERDR_APP_HOME="$PWD/.herdr-dev" ./scripts/check-mod.sh customer-agents
 ```
 
-`check-mod.sh` syncs the source, runs `herdr-app check`, requests `herdr-app status`, and writes a screenshot to `.artifacts/customer-sidebar.png`. It requires the isolated app to be running because `status` and `shot` connect to its app-home socket.
+`check-mod.sh` syncs the source, runs `herdr-app check`, requests `herdr-app status`, and writes a screenshot to `.artifacts/customer-agents.png`. It requires the isolated app to be running because `status` and `shot` connect to its app-home socket.
 
 Run the shell contract test with:
 
 ```sh
 sh tests/scripts-test.sh
+sh tests/custom-agents-test.sh
 ```
 
 ## Writing a module

@@ -20,18 +20,27 @@ def find(node, node_id):
             return found
     return None
 
+
+def values(value):
+    if isinstance(value, dict):
+        for key, nested in value.items():
+            yield key
+            yield from values(nested)
+    elif isinstance(value, list):
+        for nested in value:
+            yield from values(nested)
+    else:
+        yield value
+
 with open(sys.argv[1]) as layout_file:
     layout = json.load(layout_file)
 
 sidebar_lists = find(layout, "sidebar-lists")
 assert sidebar_lists is not None
 children = sidebar_lists["children"]
-assert [child["id"] for child in children] == ["spaces", "customer-panel", "agents"]
-panel = children[1]
-assert panel["type"] == "block"
-assert panel["size"] == {"px": 160}
-assert panel["min"] == 90
-assert panel["content"] == {"mod": "customer-panel"}
+assert [child["id"] for child in children] == ["spaces", "agents"]
+assert children[1]["content"] == {"mod": "customer-agents"}
+assert "customer-panel" not in set(values(layout))
 PY
-HERDR_APP_HOME="$TMP/home" herdr-app check "$TMP/home/mods/customer-panel"
-printf '%s\n' 'PASS: customer panel layout and mod load'
+HERDR_APP_HOME="$TMP/home" herdr-app check "$TMP/home/mods/customer-agents"
+printf '%s\n' 'PASS: customer Agents layout and mod load'
