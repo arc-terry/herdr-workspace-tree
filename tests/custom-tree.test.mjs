@@ -69,6 +69,11 @@ const click = (node) => {
 };
 assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sp-other', 'tab-other-tab', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-remote/t4']);
 assert.deepEqual(text(list(render())).filter(value => /^(?:t1|t2|t3|remote\/t4)$/.test(value)).sort(), ['remote/t4', 't1', 't2', 't3']);
+click(find(render(), 'fold-t1'));
+assert(!ids().includes('sub-t2'));
+assert(ids().includes('sub-t3'));
+click(find(render(), 'fold-t1'));
+assert(ids().includes('sub-t2'));
 assert.match(text(render()).join(' '), /Workspace/);
 assert.equal(find(render(), 'ag-sort'), undefined);
 assert.equal(find(render(), 'fold-tab-b'), undefined);
