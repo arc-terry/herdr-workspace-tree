@@ -38,8 +38,12 @@ with open(sys.argv[1]) as layout_file:
 sidebar_lists = find(layout, "sidebar-lists")
 assert sidebar_lists is not None
 children = sidebar_lists["children"]
-assert [child["id"] for child in children] == ["spaces", "agents"]
-assert children[1]["content"] == {"mod": "customer-agents"}
+assert [child["id"] for child in children] == ["agents"]
+assert children[0]["content"] == {"mod": "customer-agents"}
+assert find(layout, "spaces") is None
+assert find(layout, "brand")["content"] == {"mod": "workspace-chrome"}
+assert find(layout, "sidebar-footer")["content"]["mod"] == "workspace-chrome"
+assert find(layout, "tabs")["content"] == {"mod": "tabs"}
 assert "customer-panel" not in set(values(layout))
 PY
 HERDR_APP_HOME="$TMP/home" herdr-app check "$TMP/home/mods/customer-agents"

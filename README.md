@@ -18,7 +18,7 @@ HERDR_APP_HOME=/tmp/herdr-customer ./scripts/dev.sh
 
 ## Customer layout
 
-In the running development window, select the `customer` layout. In its **Agents** panel, choose **Sort agents → Custom** to see **space → tab → terminal**. Shells are siblings of parent agents; child agents nest under their parent. Fold a space, tab, or parent agent to hide its contents. Expanded rows show terminal addresses, including the machine prefix for remote terminals. Priority and Grouped by space remain available.
+In the running development window, select the `customer` layout. Its single **Workspace** panel shows **space → tab → terminal**. Click a space or tab name to switch to it; click its chevron to fold without switching. Shells are siblings of parent agents, child agents nest under their parent, and expanded rows show full terminal addresses, including remote machine prefixes. Use **+ New space** to create a space even when the tree is empty. Sort, Priority, Grouped by space, reordering, and machine-management controls are intentionally omitted.
 
 ## Sync and validate
 
