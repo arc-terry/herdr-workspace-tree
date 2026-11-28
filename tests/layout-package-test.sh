@@ -1,0 +1,160 @@
+#!/bin/sh
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+TMP=$(mktemp -d)
+ARCHIVE="$ROOT/dist/customer-layout.tar.gz"
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+
+fail() {
+  printf 'FAIL: %s\n' "$*" >&2
+  exit 1
+}
+
+seed_home() {
+  home=$1
+  mkdir -p "$home/layouts" "$home/mods/unrelated/assets" "$home/themes" "$home/data"
+  printf '%s\n' '{"zoom":1,"theme":"graphite"}' > "$home/settings.json"
+  printf '%s\n' '{"id":"main","type":"row"}' > "$home/layouts/main.json"
+  printf '%s\n' '{"place":"none"}' > "$home/mods/unrelated/mod.json"
+  printf '%s\n' 'unrelated code' > "$home/mods/unrelated/main.js"
+  printf '%s\n' 'original asset' > "$home/mods/unrelated/assets/reference.txt"
+  ln -s reference.txt "$home/mods/unrelated/assets/current"
+  printf '%s\n' '{"view":"unchanged"}' > "$home/view.json"
+  printf '%s\n' '{"state":"unchanged"}' > "$home/shared.json"
+  printf '%s\n' 'existing app data' > "$home/data/state.txt"
+}
+
+snapshot() {
+  home=$1
+  (
+    cd "$home"
+    /usr/bin/find . -print | LC_ALL=C sort | while IFS= read -r path; do
+      if [ -L "$path" ]; then
+        printf 'link %s -> %s\n' "$path" "$(readlink "$path")"
+      elif [ -f "$path" ]; then
+        set -- $(cksum "$path")
+        printf 'file %s %s %s\n' "$path" "$1" "$2"
+      elif [ -d "$path" ]; then
+        printf 'dir %s\n' "$path"
+      else
+        fail "unsupported original asset: $path"
+      fi
+    done
+  )
+}
+
+extract_package() {
+  destination=$1
+  mkdir -p "$destination"
+  tar -xzf "$ARCHIVE" -C "$destination"
+  printf '%s/customer-layout\n' "$destination"
+}
+
+assert_install_fails_unchanged() {
+  home=$1
+  package=$2
+  before="$TMP/before-$(basename "$home")"
+  snapshot "$home" > "$before"
+  if HOME="$TMP/fake-home" HERDR_APP_HOME="$home" "$package/install.sh"; then
+    fail "install accepted unsafe target: $home"
+  fi
+  snapshot "$home" > "$before.after"
+  cmp -s "$before" "$before.after" || fail "failed install changed target: $home"
+  [ ! -e "$home/.herdr-customer-layout" ] && [ ! -L "$home/.herdr-customer-layout" ] || fail "failed install left metadata: $home"
+}
+
+"$ROOT/scripts/package-layout.sh"
+[ -f "$ARCHIVE" ] || fail "package builder did not create archive"
+
+cat > "$TMP/expected-archive" <<'EOF'
+customer-layout/
+customer-layout/README.md
+customer-layout/install.sh
+customer-layout/layouts/
+customer-layout/layouts/customer.json
+customer-layout/manifest.txt
+customer-layout/mods/
+customer-layout/mods/customer-agents/
+customer-layout/mods/customer-agents/main.js
+customer-layout/mods/customer-agents/mod.json
+customer-layout/uninstall.sh
+EOF
+tar -tzf "$ARCHIVE" | LC_ALL=C sort > "$TMP/archive-contents"
+cmp -s "$TMP/expected-archive" "$TMP/archive-contents" || fail "archive includes unexpected runtime files"
+
+cat > "$TMP/herdr-app" <<'EOF'
+#!/bin/sh
+set -eu
+[ "$#" -eq 2 ] && [ "$1" = check ] || exit 2
+[ -f "$2/mod.json" ] && [ -f "$2/main.js" ] || exit 1
+printf 'checked %s\n' "$2" >> "$CHECK_LOG"
+EOF
+chmod +x "$TMP/herdr-app"
+
+roundtrip="$TMP/roundtrip/app-home"
+fake_home="$TMP/roundtrip/fake-home"
+seed_home "$roundtrip"
+snapshot "$roundtrip" > "$TMP/roundtrip.before"
+package=$(extract_package "$TMP/roundtrip/extract")
+HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/install.sh"
+cmp -s "$ROOT/layouts/customer.json" "$roundtrip/layouts/customer.json" || fail "installed layout differs from package source"
+cmp -s "$ROOT/mods/customer-agents/main.js" "$roundtrip/mods/customer-agents/main.js" || fail "installed mod differs from package source"
+: > "$TMP/check.log"
+PATH="$TMP:$PATH" CHECK_LOG="$TMP/check.log" HERDR_APP_HOME="$roundtrip" herdr-app check "$roundtrip/mods/customer-agents"
+printf 'checked %s/mods/customer-agents\n' "$roundtrip" > "$TMP/expected-check.log"
+cmp -s "$TMP/expected-check.log" "$TMP/check.log" || fail "packaged customer mod was not checked"
+HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/uninstall.sh"
+snapshot "$roundtrip" > "$TMP/roundtrip.after"
+cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after" || fail "round trip changed original paths, bytes, or links"
+[ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
+
+for collision in layout mod; do
+  home="$TMP/collision-$collision/app-home"
+  seed_home "$home"
+  if [ "$collision" = layout ]; then
+    printf '%s\n' 'existing customer layout' > "$home/layouts/customer.json"
+  else
+    mkdir "$home/mods/customer-agents"
+    printf '%s\n' 'existing customer mod' > "$home/mods/customer-agents/main.js"
+  fi
+  package=$(extract_package "$TMP/collision-$collision/extract")
+  assert_install_fails_unchanged "$home" "$package"
+done
+
+preserved="$TMP/preserved/app-home"
+seed_home "$preserved"
+package=$(extract_package "$TMP/preserved/extract")
+HOME="$TMP/preserved/fake-home" HERDR_APP_HOME="$preserved" "$package/install.sh"
+printf '%s\n' '// user edit' >> "$preserved/mods/customer-agents/main.js"
+printf '%s\n' 'user file' > "$preserved/mods/customer-agents/user-note.txt"
+HOME="$TMP/preserved/fake-home" HERDR_APP_HOME="$preserved" "$package/uninstall.sh"
+grep -F '// user edit' "$preserved/mods/customer-agents/main.js" >/dev/null || fail "uninstall removed edited customer file"
+[ -f "$preserved/mods/customer-agents/user-note.txt" ] || fail "uninstall removed extra customer file"
+[ ! -e "$preserved/mods/customer-agents/mod.json" ] || fail "uninstall kept unchanged customer file"
+[ ! -e "$preserved/layouts/customer.json" ] || fail "uninstall kept unchanged layout"
+[ ! -e "$preserved/.herdr-customer-layout" ] && [ ! -L "$preserved/.herdr-customer-layout" ] || fail "preserving user files left installer metadata"
+
+real_home="$TMP/symlink-home/real"
+seed_home "$real_home"
+ln -s "$real_home" "$TMP/symlink-home/app-home"
+package=$(extract_package "$TMP/symlink-home/extract")
+if HOME="$TMP/symlink-home/fake-home" HERDR_APP_HOME="$TMP/symlink-home/app-home" "$package/install.sh"; then
+  fail "install followed symlinked app home"
+fi
+[ ! -e "$real_home/layouts/customer.json" ] || fail "symlinked app home wrote outside target"
+
+for parent in layouts mods; do
+  home="$TMP/symlink-$parent/app-home"
+  outside="$TMP/symlink-$parent/outside"
+  seed_home "$home"
+  mv "$home/$parent" "$outside"
+  ln -s "$outside" "$home/$parent"
+  package=$(extract_package "$TMP/symlink-$parent/extract")
+  if HOME="$TMP/symlink-$parent/fake-home" HERDR_APP_HOME="$home" "$package/install.sh"; then
+    fail "install followed symlinked $parent parent"
+  fi
+  [ ! -e "$outside/customer.json" ] && [ ! -e "$outside/customer-agents" ] || fail "symlinked $parent parent wrote outside target"
+done
+
+printf '%s\n' 'PASS: customer layout package round trip is isolated and preserves user state'
