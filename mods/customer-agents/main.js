@@ -148,6 +148,15 @@ export default class Agents extends View {
     });
   }
 
+  terminalLabel(address, name) {
+    const cwd = this.cwdByAddress.get(address);
+    if (!cwd) return name;
+    const windows = /^(?:[A-Za-z]:|\\\\)/.test(cwd);
+    const parts = cwd.split(windows ? /[\\/]+/ : /\/+/).filter(Boolean);
+    const folder = windows && /^[A-Za-z]:[\\/]$/.test(cwd) ? cwd : parts.at(-1) ?? '/';
+    return `${name} · ${folder}`;
+  }
+
   subRow(t, s, shown, compact, showAddress, hasPane = false) {
     const k = s.t;
     const st = kidStatus(k, this.listed);
@@ -170,7 +179,7 @@ export default class Agents extends View {
         .when(Boolean(l), el => el.border_l(1.5).border_color(t.input))
         .when(l === "└" || l === "├", el => el.border_b(1.5).rounded_bl(6))))
       .when(Boolean(pic), el => el.child(div().mr(8).child(pic)))
-      .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
+      .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(this.terminalLabel(k.address, k.name || k.template || k.program?.name || k.address)))
       .when(showAddress, el => el.child(div().mx(4).flex_none().text_size(10).text_color(t.dim).child(k.address)))
       .child(this.status(t, { status: st }, compact));
   }
@@ -277,7 +286,7 @@ export default class Agents extends View {
           cx.notify();
         })
         .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
-      const name = a.pane_name || a.program?.name || a.title || a.address;
+      const name = this.terminalLabel(a.address, a.pane_name || a.program?.name || a.title || a.address);
       return h_flex()
         .id(`ag-${a.address}`)
         .px(8)
@@ -312,6 +321,8 @@ export default class Agents extends View {
     };
 
     const terminalPanes = new Map(paneList.map(p => [p.terminal, p]));
+    this.cwdByAddress = new Map(all.map(t => [t.address, t.foreground?.cwd]));
+    for (const pane of paneList) if (pane.terminal && pane.cwd) this.cwdByAddress.set(pane.terminal, pane.cwd);
     const groups = customSections(spaceList, list, direct, terminalPanes);
     const activeSpace = spaceList.find((space) => space.active);
 

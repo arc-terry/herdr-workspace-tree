@@ -8,6 +8,9 @@ const state = {
     { id: 'other', name: 'other project', tabs: [{ id: 'other-tab', name: 'Build', active: true }] },
     { id: 'empty', name: 'Empty space', tabs: [] },
   ],
+  shellCwd: '/work/scripts',
+  remoteCwd: 'C:\\work\\feature one\\',
+  narrow: false,
   shared: 'priority',
   runs: [],
 };
@@ -16,12 +19,12 @@ const host = {
   agents: () => ['t1', 't2'].map(address => ({ address, space: 's', tab: 'a', pinned: address === 't2', program: { agent: true, name: 'Pi' } })),
   terminals: () => [
     { address: 't1', state: 'live', program: { agent: true, name: 'Pi' } },
-    { address: 't2', state: 'live', parent: 't1', program: { agent: true, name: 'Pi' } },
-    { address: 't3', state: 'live', parent: 't1', program: { agent: false, name: 'zsh' } },
-    { address: 'remote/t4', state: 'live', program: { agent: false, name: 'zsh' } },
+    { address: 't2', state: 'live', parent: 't1', foreground: { cwd: '/work/review' }, program: { agent: true, name: 'Pi' } },
+    { address: 't3', state: 'live', parent: 't1', foreground: { cwd: '/old' }, program: { agent: false, name: 'zsh' } },
+    { address: 'remote/t4', state: 'live', cwd: '/launch', foreground: { cwd: state.remoteCwd }, program: { agent: false, name: 'zsh' } },
   ],
-  panes: () => ['t1', 't2', 't3'].map(terminal => ({ terminal, tab: 'a' })),
-  shared: () => state.shared, focused: () => null, layout: () => null, props: () => null, theme: () => ({ selected: 'selected' }),
+  panes: () => [{ terminal: 't1', tab: 'a', cwd: '/work/project' }, { terminal: 't3', tab: 'a', cwd: state.shellCwd }],
+  shared: () => state.shared, focused: () => null, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => null, theme: () => ({ selected: 'selected' }),
   setAgentOrder() {}, run(...args) { state.runs.push(args); }, setShared() {}, openOverlay() {}, closeOverlay() {}, window() {},
 };
 function element() {
@@ -69,6 +72,18 @@ const click = (node) => {
 };
 assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sp-other', 'tab-other-tab', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-remote/t4']);
 assert.deepEqual(text(list(render())).filter(value => /^(?:t1|t2|t3|remote\/t4)$/.test(value)).sort(), ['remote/t4', 't1', 't2', 't3']);
+const rowLabels = () => ['ag-t1', 'sub-t2', 'sub-t3', 'sub-remote/t4'].map(id => text(find(render(), id))[0]);
+assert.deepEqual(rowLabels(), ['Pi · project', 'Pi · review', 'zsh · scripts', 'zsh · feature one']);
+state.shellCwd = '/work/tests/';
+assert.deepEqual(rowLabels(), ['Pi · project', 'Pi · review', 'zsh · tests', 'zsh · feature one']);
+state.shellCwd = '/';
+state.remoteCwd = 'C:\\';
+assert.deepEqual(rowLabels().slice(2), ['zsh · /', 'zsh · C:\\']);
+state.remoteCwd = null;
+assert.equal(rowLabels()[3], 'zsh');
+state.narrow = true;
+assert.deepEqual(text(find(render(), 'ag-t1')), ['t1']);
+state.narrow = false;
 click(find(render(), 'fold-t1'));
 assert(!ids().includes('sub-t2'));
 assert(ids().includes('sub-t3'));
