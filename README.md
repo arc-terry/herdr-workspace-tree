@@ -18,7 +18,7 @@ HERDR_APP_HOME=/tmp/herdr-customer ./scripts/dev.sh
 
 ## Customer layout
 
-In the running development window, select the `customer` layout. Its single **Workspace** panel shows **space → tab → terminal**. Click a space or tab name to switch to it; click its chevron to fold without switching. Shells are siblings of parent agents, child agents nest under their parent, and expanded rows show full terminal addresses, including remote machine prefixes. Use **+ New space** to create a space even when the tree is empty. Sort, Priority, Grouped by space, reordering, and machine-management controls are intentionally omitted.
+In the running development window, select the `customer` layout. Its single **Workspace** panel shows **space → tab → terminal**. Click a space or tab name to switch to it; click its chevron to fold without switching. Shells are siblings of parent agents, child agents nest under their parent, and expanded rows show full terminal addresses, including remote machine prefixes. Use **+ New space** to create a space even when the tree is empty. The top-bar **Files** button opens one movable, nonmodal window over the layout; drag its title bar and use **×** to close it. It follows the focused terminal's folder without resizing or switching that terminal. **Changes** remains docked. Sort, Priority, Grouped by space, reordering, and machine-management controls are intentionally omitted.
 
 ## Package the customer layout
 
@@ -41,6 +41,8 @@ Run the tests (the render test uses Node.js 24):
 sh tests/scripts-test.sh
 sh tests/custom-agents-test.sh
 node tests/custom-tree.test.mjs
+node tests/customer-tabs.test.mjs
+node tests/customer-files-window.test.mjs
 ```
 
 ## Writing a module

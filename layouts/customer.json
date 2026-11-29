@@ -83,7 +83,7 @@
           },
           "window_drag": true,
           "content": {
-            "mod": "tabs"
+            "mod": "customer-tabs"
           }
         },
         {
@@ -134,15 +134,8 @@
                 {
                   "id": "panel-body",
                   "type": "stack",
-                  "active": "files",
+                  "active": "changes",
                   "children": [
-                    {
-                      "id": "files",
-                      "type": "block",
-                      "content": {
-                        "mod": "files"
-                      }
-                    },
                     {
                       "id": "changes",
                       "type": "block",
