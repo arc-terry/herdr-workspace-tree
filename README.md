@@ -34,6 +34,6 @@ The uninstaller removes unchanged package files. It preserves user edits, unrela
 
 ## Develop
 
-`./scripts/dev.sh` starts a checkout-local `.herdr-dev` window. Use that checkout’s `HERDR_APP_HOME` for every live check; **never point the development sync at your personal Herdr home**. Configuration is isolated, live terminals are not.
+See [DEVELOP.md](DEVELOP.md) for what to edit, how to launch a checkout-local window with `scripts/dev.sh`, and how to sync and check changes without installing them into native Herdr.
 
 The [recipe](RECIPE.md) describes how to rebuild the layout. The [maintainer notes](docs/maintaining.md) list the tests, known limitations and gallery release checks. See [notices](NOTICE.md) for upstream components.
