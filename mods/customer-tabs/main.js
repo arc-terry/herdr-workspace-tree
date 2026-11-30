@@ -1,3 +1,4 @@
+// Adapted from Herdr's Tabs mod: open Files as a floating window and keep Changes docked.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";

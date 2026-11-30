@@ -1,0 +1,42 @@
+# Customer Workspace
+
+A Herdr Desktop layout for switching between agents and shells without losing the context of their space, tab, or folder. The left tree stays visible while you browse files in a floating window over the terminal.
+
+![Customer Workspace showing the Atlas demo project and floating Files](preview.png)
+
+## What you see
+
+Start with a titlebar-free horizontal row on the theme’s canvas. On the left, a 268 px sidebar contains the 46 px workspace brand, one scrolling **Workspace** tree, and the 69 px workspace footer. On the right, stack a 42 px tab bar, the active tab’s panes, and a 28 px status bar. Frame terminals with an always-visible 30 px pane header, a rounded border and an accent focus outline. Use Herdr theme colors and the user’s fonts; no custom theme or keybindings are required.
+
+The tree starts with real spaces, then their tabs, even if empty. In each tab show root agents, their live child agents, and sibling shells. For example, a lead and a shell can share a tab; folding the lead hides the reviewer below it, not the shell. Use the full terminal address (including a remote prefix) alongside `name · folder`. Use the last component of that terminal’s live pane cwd, or its own foreground cwd if available. Omit the suffix rather than guessing from its parent or launch folder.
+
+## How it behaves
+
+- A heading name selects its space or tab by ID; a separate chevron folds without navigating. Highlight the active tab in the active space. Group unassigned terminals under fallback headings instead of inventing a navigation target. **+ New space** remains available with an empty tree.
+- Clicking a terminal with a pane focuses it. A child without a pane opens in Herdr’s peek view. A pinned child is still drawn only once. Show working agents with a spinner, blocked agents with a needs-attention mark, done with a dot and idle with a ring. An unlisted child’s error counts as blocked and its done as idle. Below 160 px, switch to the compact agent rail: addresses and status, not folders or space headings.
+- **Files** opens one keyed, nonmodal 520 × 640 window. Use a 36 px draggable header and an explicit **×** close button. Stop press propagation on the close control and browser body so browsing does not drag the window. Opening Files again must not stack another copy. Browse folders and read bounded, read-only previews; never resize the underlying terminal.
+- Leave **Changes** as the only child of the initially hidden 368 px dock. Its toolbar control respects Herdr’s enabled panels. Switching tabs or layouts must not rename anything to make labels match.
+
+## Built from
+
+Use `layouts/customer.json` and these four sibling modules under `mods/`:
+
+| Mod | Responsibility and host interfaces |
+|---|---|
+| `customer-agents` | Build the tree from `spaces()`, `panes()`, `agents()` and `terminals()`. Use `focused()` for selection, `run()` for navigation, pin, peek and sidebar sizing, and local state for folding and status age. |
+| `customer-tabs` | Draw the tabs and toolbar. Use `openOverlay()` with key `customer-files-window` for Files and layout show/select/hide commands for Changes. |
+| `customer-files-window` | Draw the Files header, reuse the shipped file icon, and call `closeOverlay(props().overlay)` from **×**. |
+| `customer-files` | Render the focused folder; list it with `sh` or PowerShell and annotate entries with read-only Git commands via `exec`. Use `readTextFile` for previews and `watchFolder` for local changes. Remote operations target the selected machine. |
+
+Reuse the shipped `workspace-chrome`, `pane`, `workspace-status` and `changes` blocks, and shipped icon assets. Do not copy them or overwrite the shipped `main` layout. The checked-in layout and runtime mod files are sufficient for the gallery entry; the optional local installer records ownership for uninstall.
+
+## Watch out
+
+Files reads outside the mod directory by design: it shows the focused terminal’s folder, including on a remote machine. It limits listings to 500 entries per folder and 5,000 total, and truncates long text previews. The floating window moves but does not resize. The top tab bar can show a program’s live title while the sidebar shows the stored tab name; this is intentional.
+
+## Done when
+
+1. In a disposable Herdr home, the `customer` layout loads and `herdr-app check` passes for all four mods.
+2. Select and fold spaces and tabs independently. Fold a parent: its child disappears, its sibling shell stays visible. A shell changing folder updates only its own suffix.
+3. Open Files twice: there’s one window. Read a file, move the window, close it, and confirm the terminal beneath kept its size. Changes still docks when enabled.
+4. Uninstall the archive in the disposable home: installed layout and unchanged mod sources disappear; pre-existing files and user edits survive.

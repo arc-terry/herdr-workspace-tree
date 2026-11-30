@@ -1,4 +1,4 @@
-// Workspace tree rows keep child agents beneath their parent and shells beside it.
+// Adapted from Herdr's Agents mod: a Workspace tree with nested agents, sibling shells and folder labels.
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";

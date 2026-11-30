@@ -1,4 +1,4 @@
-// A lazy file browser for the focused pane's folder, with bounded read-only previews.
+// Adapted from Herdr's Files mod: browser presses stay in the content instead of dragging its window.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window } from "herdr";

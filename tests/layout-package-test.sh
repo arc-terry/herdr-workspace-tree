@@ -70,6 +70,8 @@ assert_install_fails_unchanged() {
 
 cat > "$TMP/expected-archive" <<'EOF'
 customer-layout/
+customer-layout/HERDR-LICENSE.txt
+customer-layout/NOTICE.md
 customer-layout/README.md
 customer-layout/install.sh
 customer-layout/inventory.sh

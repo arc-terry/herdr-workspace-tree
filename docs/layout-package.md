@@ -16,6 +16,7 @@ Create a portable local distribution of the merged `customer` layout. It must in
 - `layouts/customer.json`
 - `mods/customer-agents/`, `mods/customer-tabs/`, `mods/customer-files-window/`, `mods/customer-files/` (`main.js` and `mod.json` for each)
 - `install.sh`, `uninstall.sh`, `inventory.sh`, `manifest.txt`, and `README.md`
+- `NOTICE.md` and `HERDR-LICENSE.txt` (distribution documentation, not installed into the app home)
 
 The layout continues to reference Herdr-shipped `workspace-chrome`, `pane`, `changes`, and `workspace-status` and uses shipped icon assets; they are not copied, edited, or bundled. No settings, active-layout state, layout click state, or app-generated state is packaged.
 
