@@ -23,18 +23,15 @@ safe_path() {
   done
 }
 
-valid_path() {
-  case "$1" in
-    layouts/customer.json|mods/customer-agents/main.js|mods/customer-agents/mod.json) return 0 ;;
-    *) return 1 ;;
-  esac
-}
+PACKAGE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+. "$PACKAGE/inventory.sh"
 
 valid_dir() {
   case "$1" in
-    layouts|mods|mods/customer-agents) return 0 ;;
-    *) return 1 ;;
+    layouts|mods) return 0 ;;
+    mods/*) for mod in $customer_mods; do [ "$1" != "mods/$mod" ] || return 0; done ;;
   esac
+  return 1
 }
 
 safe_path "$APP_HOME"
@@ -47,11 +44,15 @@ for record_file in files dirs; do
   [ -z "${extra:-}" ] && [ "$#" -eq 3 ] && [ "$1" = "$recorded_sum" ] && [ "$2" = "$recorded_size" ] || fail "install record was changed; preserving files"
 done
 
-seen=''
-while IFS=' ' read -r path expected_sum expected_size extra || [ -n "${path:-}" ]; do
-  valid_path "${path:-}" && [ -n "${expected_sum:-}" ] && [ -n "${expected_size:-}" ] && [ -z "${extra:-}" ] || fail "install record contains an unsafe path; preserving files"
-  case " $seen " in *" $path "*) fail "install record repeats a path; preserving files";; esac
-  seen="$seen $path"
+# Accept the original agents-only installation too. Validate before deleting anything.
+paths=$(awk 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {print $1}' "$RECORD/files") || fail 'invalid install record'
+[ "$paths" = "$(layout_files $customer_mods)" ] || [ "$paths" = "$(layout_files customer-agents)" ] || fail 'unexpected installed files; preserving files'
+for file in $paths; do safe_path "$APP_HOME/$(dirname -- "$file")"; done
+while IFS= read -r directory; do
+  valid_dir "$directory" || fail 'unexpected directory in install record'
+  safe_path "$APP_HOME/$directory"
+done < "$RECORD/dirs"
+while IFS=' ' read -r path expected_sum expected_size; do
   target="$APP_HOME/$path"
   if [ -f "$target" ] && [ ! -L "$target" ]; then
     set -- $(cksum "$target")
@@ -65,7 +66,6 @@ while IFS=' ' read -r path expected_sum expected_size extra || [ -n "${path:-}" 
   fi
 done < "$RECORD/files"
 
-[ "$seen" = ' layouts/customer.json mods/customer-agents/main.js mods/customer-agents/mod.json' ] || fail "install record is incomplete; preserving files"
 seen_dirs=''
 while IFS= read -r directory || [ -n "${directory:-}" ]; do
   valid_dir "${directory:-}" || fail "install record contains an unsafe directory; preserving files"

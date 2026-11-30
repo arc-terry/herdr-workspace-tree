@@ -14,7 +14,7 @@ fail() {
   exit 1
 }
 
-safe_path() {
+safe_path() (
   path=$1
   while [ "$path" != / ]; do
     [ ! -L "$path" ] || fail "refusing symlinked path: $path"
@@ -22,13 +22,11 @@ safe_path() {
     [ "$parent" != "$path" ] || break
     path=$parent
   done
-}
+)
 
-expected_manifest='layouts/customer.json
-mods/customer-agents/main.js
-mods/customer-agents/mod.json'
+. "$PACKAGE/inventory.sh"
 [ -f "$PACKAGE/manifest.txt" ] && [ ! -L "$PACKAGE/manifest.txt" ] || fail "missing or unsafe package manifest"
-[ "$(cat "$PACKAGE/manifest.txt")" = "$expected_manifest" ] || fail "invalid package manifest"
+layout_files $customer_mods | cmp -s - "$PACKAGE/manifest.txt" || fail "invalid package manifest"
 
 safe_path "$APP_HOME"
 [ ! -e "$APP_HOME" ] || [ -d "$APP_HOME" ] || fail "app home is not a directory: $APP_HOME"
@@ -40,10 +38,7 @@ done
 [ ! -e "$RECORD" ] && [ ! -L "$RECORD" ] || fail "customer layout package is already installed"
 
 while IFS= read -r path || [ -n "$path" ]; do
-  case "$path" in
-    layouts/customer.json|mods/customer-agents/main.js|mods/customer-agents/mod.json) ;;
-    *) fail "invalid package path: $path" ;;
-  esac
+  safe_path "$APP_HOME/$(dirname -- "$path")"
   source="$PACKAGE/$path"
   [ -f "$source" ] && [ ! -L "$source" ] || fail "missing or unsafe package file: $path"
   target="$APP_HOME/$path"
@@ -54,9 +49,18 @@ had_layouts=yes
 [ -e "$APP_HOME/layouts" ] || had_layouts=no
 had_mods=yes
 [ -e "$APP_HOME/mods" ] || had_mods=no
-mkdir -p "$APP_HOME/layouts" "$APP_HOME/mods/customer-agents" "$RECORD"
+for mod in $customer_mods; do
+  directory="$APP_HOME/mods/$mod"
+  [ ! -e "$directory" ] || [ -d "$directory" ] || fail "not a mod directory: $directory"
+done
+mkdir -p "$APP_HOME/layouts" "$RECORD"
 {
-  printf '%s\n' mods/customer-agents
+  for mod in $customer_mods; do
+    if [ ! -d "$APP_HOME/mods/$mod" ]; then
+      mkdir -p "$APP_HOME/mods/$mod"
+      printf 'mods/%s\n' "$mod"
+    fi
+  done
   [ "$had_mods" = yes ] || printf '%s\n' mods
   [ "$had_layouts" = yes ] || printf '%s\n' layouts
 } > "$RECORD/dirs"

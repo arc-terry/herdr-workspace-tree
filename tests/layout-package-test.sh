@@ -72,15 +72,18 @@ cat > "$TMP/expected-archive" <<'EOF'
 customer-layout/
 customer-layout/README.md
 customer-layout/install.sh
+customer-layout/inventory.sh
 customer-layout/layouts/
 customer-layout/layouts/customer.json
 customer-layout/manifest.txt
 customer-layout/mods/
-customer-layout/mods/customer-agents/
-customer-layout/mods/customer-agents/main.js
-customer-layout/mods/customer-agents/mod.json
 customer-layout/uninstall.sh
 EOF
+mods='customer-agents customer-tabs customer-files-window customer-files'
+for mod in $mods; do
+  printf 'customer-layout/mods/%s\n' "$mod/" "$mod/main.js" "$mod/mod.json" >> "$TMP/expected-archive"
+done
+LC_ALL=C sort -o "$TMP/expected-archive" "$TMP/expected-archive"
 tar -tzf "$ARCHIVE" | LC_ALL=C sort > "$TMP/archive-contents"
 cmp -s "$TMP/expected-archive" "$TMP/archive-contents" || fail "archive includes unexpected runtime files"
 
@@ -91,12 +94,14 @@ snapshot "$roundtrip" > "$TMP/roundtrip.before"
 package=$(extract_package "$TMP/roundtrip/extract")
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/install.sh"
 cmp -s "$ROOT/layouts/customer.json" "$roundtrip/layouts/customer.json" || fail "installed layout differs from package source"
-cmp -s "$ROOT/mods/customer-agents/main.js" "$roundtrip/mods/customer-agents/main.js" || fail "installed mod differs from package source"
-HOME="$fake_home" HERDR_APP_HOME="$roundtrip" herdr-app check "$roundtrip/mods/customer-agents"
-[ -f "$roundtrip/mods/customer-agents/gpui-kit.d.ts" ] && [ -f "$roundtrip/mods/customer-agents/jsconfig.json" ] || fail "Herdr check did not generate its declared mod state"
+for mod in $mods; do
+  cmp "$ROOT/mods/$mod/main.js" "$roundtrip/mods/$mod/main.js"
+  cmp "$ROOT/mods/$mod/mod.json" "$roundtrip/mods/$mod/mod.json"
+  HOME="$fake_home" HERDR_APP_HOME="$roundtrip" herdr-app check "$roundtrip/mods/$mod"
+done
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/uninstall.sh"
 snapshot "$roundtrip" > "$TMP/roundtrip.after"
-grep -v -e '^dir ./mods/customer-agents$' -e '^file ./mods/customer-agents/gpui-kit\.d\.ts ' -e '^file ./mods/customer-agents/jsconfig\.json ' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
+grep -Ev '^(dir ./mods/customer-(agents|tabs|files-window|files)$|file ./mods/customer-(agents|tabs|files-window|files)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
 cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip changed original paths, bytes, or links outside Herdr-generated mod state"
 [ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
 
@@ -157,10 +162,11 @@ if HOME="$TMP/symlink-ancestor/fake-home" HERDR_APP_HOME="$TMP/symlink-ancestor/
 fi
 [ ! -e "$outside/app-home/layouts/customer.json" ] || fail "symlinked app-home ancestor wrote outside target"
 
-for parent in layouts mods; do
+for parent in layouts mods mods/customer-tabs; do
   home="$TMP/symlink-$parent/app-home"
   outside="$TMP/symlink-$parent/outside"
   seed_home "$home"
+  mkdir -p "$home/$parent"
   mv "$home/$parent" "$outside"
   ln -s "$outside" "$home/$parent"
   package=$(extract_package "$TMP/symlink-$parent/extract")

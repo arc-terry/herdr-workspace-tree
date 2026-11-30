@@ -1,3 +1,9 @@
 layouts/customer.json
 mods/customer-agents/main.js
 mods/customer-agents/mod.json
+mods/customer-tabs/main.js
+mods/customer-tabs/mod.json
+mods/customer-files-window/main.js
+mods/customer-files-window/mod.json
+mods/customer-files/main.js
+mods/customer-files/mod.json
