@@ -1,4 +1,4 @@
-# Customer Workspace
+# Spaces Tree
 
 A Herdr Desktop layout for switching between agents and shells without losing the context of their space, tab, or folder. The left tree stays visible while you browse files in a floating window over the terminal.
 
@@ -19,7 +19,7 @@ The tree starts with real spaces, then their tabs, even if empty. In each tab sh
 
 ## Built from
 
-Use `layouts/customer.json` and these four sibling modules under `mods/`:
+Use `layouts/Spaces Tree.json` and these four sibling modules under `mods/`:
 
 | Mod | Responsibility and host interfaces |
 |---|---|
@@ -36,7 +36,7 @@ Files reads outside the mod directory by design: it shows the focused terminalâ€
 
 ## Done when
 
-1. In a disposable Herdr home, the `customer` layout loads and `herdr-app check` passes for all four mods.
+1. In a disposable Herdr home, the `Spaces Tree` layout loads and `herdr-app check` passes for all four mods.
 2. Select and fold spaces and tabs independently. Fold a parent: its child disappears, its sibling shell stays visible. A shell changing folder updates only its own suffix.
 3. Open Files twice: thereâ€™s one window. Read a file, move the window, close it, and confirm the terminal beneath kept its size. Changes still docks when enabled.
 4. Uninstall the archive in the disposable home: installed layout and unchanged mod sources disappear; pre-existing files and user edits survive.

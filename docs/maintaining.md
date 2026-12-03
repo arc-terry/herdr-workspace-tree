@@ -1,6 +1,6 @@
 # Maintaining Customer Workspace
 
-The repo root is the gallery entry; there is no separate export repo. Keep `customer` and its four runtime mod IDs stable for existing installations. `package/inventory.sh` and `package/manifest.txt` must agree with the actual runtime dependencies. The installer is optional; the implementation lives in `layouts/` and `mods/`, not in `dist/`.
+The repo root is the gallery entry; there is no separate export repo. Keep `Spaces Tree` and its four runtime mod IDs stable for existing installations. `package/inventory.sh` and `package/manifest.txt` must agree with the actual runtime dependencies. The installer is optional; the implementation lives in `layouts/` and `mods/`, not in `dist/`.
 
 ## Verify from a clean checkout
 
@@ -14,7 +14,7 @@ Use Herdr Desktop (`herdr-app` and `hc`), Node 24, Python 3 and the shell tools 
 )
 ```
 
-The package test builds the archive, installs into a fresh temporary app home, runs Herdr’s mod checks, uninstalls, and compares original paths, contents and symlinks. For a live check, run `./scripts/dev.sh`, select `customer`, and run `HERDR_APP_HOME="$PWD/.herdr-dev" herdr-app status` from another shell in the same checkout. Always set the app home explicitly, including for `scripts/check-mod.sh`: its `status` and `shot` commands inherit the caller’s environment. Use `sync-dev.sh` only in a disposable home; name collisions there can overwrite assets. Never operate an unrelated live terminal just because it appears in the dev window.
+The package test builds the archive, installs into a fresh temporary app home, runs Herdr’s mod checks, uninstalls, and compares original paths, contents and symlinks. For a live check, run `./scripts/dev.sh`, select `Spaces Tree`, and run `HERDR_APP_HOME="$PWD/.herdr-dev" herdr-app status` from another shell in the same checkout. Always set the app home explicitly, including for `scripts/check-mod.sh`: its `status` and `shot` commands inherit the caller’s environment. Use `sync-dev.sh` only in a disposable home; name collisions there can overwrite assets. Never operate an unrelated live terminal just because it appears in the dev window.
 
 Mod checks may warn about a stranded timer; they don’t exercise every later UI interaction. Files can move but not resize on the tested Herdr host. The project uses the user’s theme; the sync script still supports a future `themes/` directory, but the package contains no themes.
 

@@ -45,14 +45,17 @@ for record_file in files dirs; do
 done
 
 # Accept the original agents-only installation too. Validate before deleting anything.
-paths=$(awk 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {print $1}' "$RECORD/files") || fail 'invalid install record'
+tab=$(printf '\t')
+paths=$(awk -F "$tab" 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {print $1}' "$RECORD/files") || fail 'invalid install record'
 [ "$paths" = "$(layout_files $customer_mods)" ] || [ "$paths" = "$(layout_files customer-agents)" ] || fail 'unexpected installed files; preserving files'
-for file in $paths; do safe_path "$APP_HOME/$(dirname -- "$file")"; done
+while IFS="$tab" read -r file expected_sum expected_size; do
+  safe_path "$APP_HOME/$(dirname -- "$file")"
+done < "$RECORD/files"
 while IFS= read -r directory; do
   valid_dir "$directory" || fail 'unexpected directory in install record'
   safe_path "$APP_HOME/$directory"
 done < "$RECORD/dirs"
-while IFS=' ' read -r path expected_sum expected_size; do
+while IFS="$tab" read -r path expected_sum expected_size; do
   target="$APP_HOME/$path"
   if [ -f "$target" ] && [ ! -L "$target" ]; then
     set -- $(cksum "$target")

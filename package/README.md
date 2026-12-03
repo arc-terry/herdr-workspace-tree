@@ -22,6 +22,6 @@ Uninstall from the same target:
 HERDR_APP_HOME="$target" ./uninstall.sh
 ```
 
-Upgrading from the older agents-only package? Switch to `main` in Herdr first. Run this package’s `uninstall.sh` and then `install.sh` against the same app home. An edited file is preserved; if it blocks reinstallation, back it up and resolve the collision rather than overwriting it. Select `customer` under **Settings → Look → Layout** after installation.
+Upgrading from the older agents-only package? Switch to `main` in Herdr first. Run this package’s `uninstall.sh` and then `install.sh` against the same app home. An edited file is preserved; if it blocks reinstallation, back it up and resolve the collision rather than overwriting it. Select `Spaces Tree` under **Settings → Look → Layout** after installation.
 
-The runtime payload is `layouts/customer.json` plus `customer-agents`, `customer-tabs`, `customer-files-window`, and `customer-files` under `mods/`. Herdr-shipped mods remain references and are not bundled or changed. Uninstall removes only unchanged files installed by this package; edited and extra user files remain.
+The runtime payload is `layouts/Spaces Tree.json` plus `customer-agents`, `customer-tabs`, `customer-files-window`, and `customer-files` under `mods/`. Herdr-shipped mods remain references and are not bundled or changed. Uninstall removes only unchanged files installed by this package; edited and extra user files remain.

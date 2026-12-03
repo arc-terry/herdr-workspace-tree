@@ -67,7 +67,7 @@ mkdir -p "$APP_HOME/layouts" "$RECORD"
 while IFS= read -r path || [ -n "$path" ]; do
   cp "$PACKAGE/$path" "$APP_HOME/$path"
   set -- $(cksum "$APP_HOME/$path")
-  printf '%s %s %s\n' "$path" "$1" "$2" >> "$RECORD/files"
+  printf '%s\t%s\t%s\n' "$path" "$1" "$2" >> "$RECORD/files"
 done < "$PACKAGE/manifest.txt"
 for record_file in files dirs; do
   set -- $(cksum "$RECORD/$record_file")

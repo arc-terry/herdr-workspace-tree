@@ -1,4 +1,4 @@
-layouts/customer.json
+layouts/Spaces Tree.json
 mods/customer-agents/main.js
 mods/customer-agents/mod.json
 mods/customer-tabs/main.js

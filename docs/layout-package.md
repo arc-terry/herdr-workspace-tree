@@ -13,7 +13,7 @@ Create a portable local distribution of the merged `customer` layout. It must in
 
 `./scripts/package-layout.sh` creates `dist/customer-layout.tar.gz`. The archive contains:
 
-- `layouts/customer.json`
+- `layouts/Spaces Tree.json`
 - `mods/customer-agents/`, `mods/customer-tabs/`, `mods/customer-files-window/`, `mods/customer-files/` (`main.js` and `mod.json` for each)
 - `install.sh`, `uninstall.sh`, `inventory.sh`, `manifest.txt`, and `README.md`
 - `NOTICE.md` and `HERDR-LICENSE.txt` (distribution documentation, not installed into the app home)
@@ -53,7 +53,7 @@ Uninstall from the same target:
 HERDR_APP_HOME="$target" ./customer-layout/uninstall.sh
 ```
 
-For an upgrade from the old agents-only package, first select `main`, run the newly extracted `uninstall.sh` against the old install, then run `install.sh` against the same home. Resolve any preserved-file collisions manually. After installation, choose `customer` in **Settings → Look → Layout** (not Theme). The package intentionally does not run `herdr-app`, `layout.switch`, or `sync-dev.sh`.
+For an upgrade from the old agents-only package, first select `main`, run the newly extracted `uninstall.sh` against the old install, then run `install.sh` against the same home. Resolve any preserved-file collisions manually. After installation, choose `Spaces Tree` in **Settings → Look → Layout** (not Theme). The package intentionally does not run `herdr-app`, `layout.switch`, or `sync-dev.sh`.
 
 ## Validation scope and limit
 

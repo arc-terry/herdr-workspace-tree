@@ -14,7 +14,7 @@ tar -xzf dist/customer-layout.tar.gz -C dist
 HERDR_APP_HOME="$HOME/.config/herdr-app" ./dist/customer-layout/install.sh
 ```
 
-In Herdr, select **Settings → Look → Layout → customer**. Installation adds the layout alongside your existing layouts; it does not activate it or replace an existing file. Keep the extracted package for uninstall. For a test install, set `HERDR_APP_HOME` to a disposable directory instead. See the [package guide](docs/layout-package.md) for upgrades and collision handling.
+In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation adds the layout alongside your existing layouts; it does not activate it or replace an existing file. Keep the extracted package for uninstall. For a test install, set `HERDR_APP_HOME` to a disposable directory instead. See the [package guide](docs/layout-package.md) for upgrades and collision handling.
 
 ## Use the workspace
 

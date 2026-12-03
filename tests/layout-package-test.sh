@@ -76,7 +76,7 @@ customer-layout/README.md
 customer-layout/install.sh
 customer-layout/inventory.sh
 customer-layout/layouts/
-customer-layout/layouts/customer.json
+customer-layout/layouts/Spaces Tree.json
 customer-layout/manifest.txt
 customer-layout/mods/
 customer-layout/uninstall.sh
@@ -95,7 +95,9 @@ seed_home "$roundtrip"
 snapshot "$roundtrip" > "$TMP/roundtrip.before"
 package=$(extract_package "$TMP/roundtrip/extract")
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/install.sh"
-cmp -s "$ROOT/layouts/customer.json" "$roundtrip/layouts/customer.json" || fail "installed layout differs from package source"
+tab=$(printf '\t')
+awk -F "$tab" '$1 == "layouts/Spaces Tree.json" && NF == 3 && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ { found = 1 } END { exit !found }' "$roundtrip/.herdr-customer-layout/files" || fail "install record does not preserve the spaced layout path"
+cmp -s "$ROOT/layouts/Spaces Tree.json" "$roundtrip/layouts/Spaces Tree.json" || fail "installed layout differs from package source"
 for mod in $mods; do
   cmp "$ROOT/mods/$mod/main.js" "$roundtrip/mods/$mod/main.js"
   cmp "$ROOT/mods/$mod/mod.json" "$roundtrip/mods/$mod/mod.json"
@@ -110,7 +112,7 @@ cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip 
 invalid="$TMP/invalid-package/app-home"
 seed_home "$invalid"
 package=$(extract_package "$TMP/invalid-package/extract")
-printf '%s\n' layouts/customer.json > "$package/manifest.txt"
+printf '%s\n' 'layouts/Spaces Tree.json' > "$package/manifest.txt"
 assert_install_fails_unchanged "$invalid" "$package"
 
 empty="$TMP/empty-parents/app-home"
@@ -124,7 +126,7 @@ for collision in layout mod; do
   home="$TMP/collision-$collision/app-home"
   seed_home "$home"
   if [ "$collision" = layout ]; then
-    printf '%s\n' 'existing customer layout' > "$home/layouts/customer.json"
+    printf '%s\n' 'existing Spaces Tree layout' > "$home/layouts/Spaces Tree.json"
   else
     mkdir "$home/mods/customer-agents"
     printf '%s\n' 'existing customer mod' > "$home/mods/customer-agents/main.js"
@@ -143,7 +145,7 @@ HOME="$TMP/preserved/fake-home" HERDR_APP_HOME="$preserved" "$package/uninstall.
 grep -F '// user edit' "$preserved/mods/customer-agents/main.js" >/dev/null || fail "uninstall removed edited customer file"
 [ -f "$preserved/mods/customer-agents/user-note.txt" ] || fail "uninstall removed extra customer file"
 [ ! -e "$preserved/mods/customer-agents/mod.json" ] || fail "uninstall kept unchanged customer file"
-[ ! -e "$preserved/layouts/customer.json" ] || fail "uninstall kept unchanged layout"
+[ ! -e "$preserved/layouts/Spaces Tree.json" ] || fail "uninstall kept unchanged layout"
 [ ! -e "$preserved/.herdr-customer-layout" ] && [ ! -L "$preserved/.herdr-customer-layout" ] || fail "preserving user files left installer metadata"
 
 real_home="$TMP/symlink-home/real"
@@ -153,7 +155,7 @@ package=$(extract_package "$TMP/symlink-home/extract")
 if HOME="$TMP/symlink-home/fake-home" HERDR_APP_HOME="$TMP/symlink-home/app-home" "$package/install.sh"; then
   fail "install followed symlinked app home"
 fi
-[ ! -e "$real_home/layouts/customer.json" ] || fail "symlinked app home wrote outside target"
+[ ! -e "$real_home/layouts/Spaces Tree.json" ] || fail "symlinked app home wrote outside target"
 
 outside="$TMP/symlink-ancestor/outside"
 mkdir -p "$outside"
@@ -162,7 +164,7 @@ package=$(extract_package "$TMP/symlink-ancestor/extract")
 if HOME="$TMP/symlink-ancestor/fake-home" HERDR_APP_HOME="$TMP/symlink-ancestor/redirect/app-home" "$package/install.sh"; then
   fail "install followed a symlinked app-home ancestor"
 fi
-[ ! -e "$outside/app-home/layouts/customer.json" ] || fail "symlinked app-home ancestor wrote outside target"
+[ ! -e "$outside/app-home/layouts/Spaces Tree.json" ] || fail "symlinked app-home ancestor wrote outside target"
 
 for parent in layouts mods mods/customer-tabs; do
   home="$TMP/symlink-$parent/app-home"
@@ -175,7 +177,7 @@ for parent in layouts mods mods/customer-tabs; do
   if HOME="$TMP/symlink-$parent/fake-home" HERDR_APP_HOME="$home" "$package/install.sh"; then
     fail "install followed symlinked $parent parent"
   fi
-  [ ! -e "$outside/customer.json" ] && [ ! -e "$outside/customer-agents" ] || fail "symlinked $parent parent wrote outside target"
+  [ ! -e "$outside/Spaces Tree.json" ] && [ ! -e "$outside/customer-agents" ] || fail "symlinked $parent parent wrote outside target"
 done
 
 printf '%s\n' 'PASS: customer layout package round trip is isolated and preserves user state'
