@@ -109,6 +109,26 @@ grep -Ev '^(dir ./mods/customer-(agents|tabs|files-window|files)$|file ./mods/cu
 cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip changed original paths, bytes, or links outside Herdr-generated mod state"
 [ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
 
+legacy="$TMP/legacy/app-home"
+seed_home "$legacy"
+package=$(extract_package "$TMP/legacy/extract")
+mv "$package/layouts/Spaces Tree.json" "$package/layouts/customer.json"
+python3 - "$package/inventory.sh" "$package/manifest.txt" <<'PY'
+import pathlib
+import sys
+
+for path in map(pathlib.Path, sys.argv[1:]):
+    path.write_text(path.read_text().replace("layouts/Spaces Tree.json", "layouts/customer.json"))
+PY
+HOME="$TMP/legacy/fake-home" HERDR_APP_HOME="$legacy" "$package/install.sh"
+awk -F "$tab" 'BEGIN { OFS = " " } { print $1, $2, $3 }' "$legacy/.herdr-customer-layout/files" > "$legacy/.herdr-customer-layout/files.legacy"
+mv "$legacy/.herdr-customer-layout/files.legacy" "$legacy/.herdr-customer-layout/files"
+set -- $(cksum "$legacy/.herdr-customer-layout/files")
+printf '%s %s\n' "$1" "$2" > "$legacy/.herdr-customer-layout/files.cksum"
+HOME="$TMP/legacy/fake-home" HERDR_APP_HOME="$legacy" "$ROOT/package/uninstall.sh"
+[ ! -e "$legacy/layouts/customer.json" ] || fail "uninstall kept the legacy layout"
+[ ! -e "$legacy/.herdr-customer-layout" ] && [ ! -L "$legacy/.herdr-customer-layout" ] || fail "legacy uninstall left installer metadata"
+
 invalid="$TMP/invalid-package/app-home"
 seed_home "$invalid"
 package=$(extract_package "$TMP/invalid-package/extract")

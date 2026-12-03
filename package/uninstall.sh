@@ -44,18 +44,32 @@ for record_file in files dirs; do
   [ -z "${extra:-}" ] && [ "$#" -eq 3 ] && [ "$1" = "$recorded_sum" ] && [ "$2" = "$recorded_size" ] || fail "install record was changed; preserving files"
 done
 
+# Old package records used spaces, before layout paths could contain spaces.
+legacy_layout_files() {
+  printf '%s\n' layouts/customer.json
+  for mod do
+    printf 'mods/%s\n' "$mod/main.js" "$mod/mod.json"
+  done
+}
+
 # Accept the original agents-only installation too. Validate before deleting anything.
 tab=$(printf '\t')
-paths=$(awk -F "$tab" 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {print $1}' "$RECORD/files") || fail 'invalid install record'
-[ "$paths" = "$(layout_files $customer_mods)" ] || [ "$paths" = "$(layout_files customer-agents)" ] || fail 'unexpected installed files; preserving files'
-while IFS="$tab" read -r file expected_sum expected_size; do
+if paths=$(awk -F "$tab" 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {print $1}' "$RECORD/files"); then
+  record_ifs=$tab
+elif paths=$(awk 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {print $1}' "$RECORD/files"); then
+  record_ifs=' '
+else
+  fail 'invalid install record'
+fi
+[ "$paths" = "$(layout_files $customer_mods)" ] || [ "$paths" = "$(layout_files customer-agents)" ] || [ "$paths" = "$(legacy_layout_files $customer_mods)" ] || [ "$paths" = "$(legacy_layout_files customer-agents)" ] || fail 'unexpected installed files; preserving files'
+while IFS="$record_ifs" read -r file expected_sum expected_size; do
   safe_path "$APP_HOME/$(dirname -- "$file")"
 done < "$RECORD/files"
 while IFS= read -r directory; do
   valid_dir "$directory" || fail 'unexpected directory in install record'
   safe_path "$APP_HOME/$directory"
 done < "$RECORD/dirs"
-while IFS="$tab" read -r path expected_sum expected_size; do
+while IFS="$record_ifs" read -r path expected_sum expected_size; do
   target="$APP_HOME/$path"
   if [ -f "$target" ] && [ ! -L "$target" ]; then
     set -- $(cksum "$target")
