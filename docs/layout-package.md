@@ -13,7 +13,7 @@ Create a portable local distribution of the merged `customer` layout. It must in
 
 `./scripts/package-layout.sh` creates `dist/customer-layout.tar.gz`. The archive contains:
 
-- `layouts/Spaces Tree.json`
+- `layouts/spaces-tree.json`
 - `mods/customer-agents/`, `mods/customer-tabs/`, `mods/customer-files-window/`, `mods/customer-files/` (`main.js` and `mod.json` for each)
 - `install.sh`, `uninstall.sh`, `inventory.sh`, `manifest.txt`, and `README.md`
 - `NOTICE.md` and `HERDR-LICENSE.txt` (distribution documentation, not installed into the app home)

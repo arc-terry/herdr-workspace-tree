@@ -52,6 +52,13 @@ legacy_layout_files() {
   done
 }
 
+transient_layout_files() {
+  printf '%s\n' 'layouts/Spaces Tree.json'
+  for mod do
+    printf 'mods/%s\n' "$mod/main.js" "$mod/mod.json"
+  done
+}
+
 # Accept the original agents-only installation too. Validate before deleting anything.
 tab=$(printf '\t')
 if paths=$(awk -F "$tab" 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {print $1}' "$RECORD/files"); then
@@ -61,7 +68,7 @@ elif paths=$(awk 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {prin
 else
   fail 'invalid install record'
 fi
-[ "$paths" = "$(layout_files $customer_mods)" ] || [ "$paths" = "$(layout_files customer-agents)" ] || [ "$paths" = "$(legacy_layout_files $customer_mods)" ] || [ "$paths" = "$(legacy_layout_files customer-agents)" ] || fail 'unexpected installed files; preserving files'
+[ "$paths" = "$(layout_files $customer_mods)" ] || [ "$paths" = "$(layout_files customer-agents)" ] || [ "$paths" = "$(legacy_layout_files $customer_mods)" ] || [ "$paths" = "$(legacy_layout_files customer-agents)" ] || [ "$paths" = "$(transient_layout_files $customer_mods)" ] || [ "$paths" = "$(transient_layout_files customer-agents)" ] || fail 'unexpected installed files; preserving files'
 while IFS="$record_ifs" read -r file expected_sum expected_size; do
   safe_path "$APP_HOME/$(dirname -- "$file")"
 done < "$RECORD/files"

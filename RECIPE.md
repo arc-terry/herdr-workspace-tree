@@ -19,7 +19,7 @@ The tree starts with real spaces, then their tabs, even if empty. In each tab sh
 
 ## Built from
 
-Use `layouts/Spaces Tree.json` and these four sibling modules under `mods/`:
+Use `layouts/spaces-tree.json` and these four sibling modules under `mods/`:
 
 | Mod | Responsibility and host interfaces |
 |---|---|

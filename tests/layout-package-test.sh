@@ -76,7 +76,7 @@ customer-layout/README.md
 customer-layout/install.sh
 customer-layout/inventory.sh
 customer-layout/layouts/
-customer-layout/layouts/Spaces Tree.json
+customer-layout/layouts/spaces-tree.json
 customer-layout/manifest.txt
 customer-layout/mods/
 customer-layout/uninstall.sh
@@ -96,8 +96,14 @@ snapshot "$roundtrip" > "$TMP/roundtrip.before"
 package=$(extract_package "$TMP/roundtrip/extract")
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/install.sh"
 tab=$(printf '\t')
-awk -F "$tab" '$1 == "layouts/Spaces Tree.json" && NF == 3 && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ { found = 1 } END { exit !found }' "$roundtrip/.herdr-customer-layout/files" || fail "install record does not preserve the spaced layout path"
-cmp -s "$ROOT/layouts/Spaces Tree.json" "$roundtrip/layouts/Spaces Tree.json" || fail "installed layout differs from package source"
+awk -F "$tab" '$1 == "layouts/spaces-tree.json" && NF == 3 && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ { found = 1 } END { exit !found }' "$roundtrip/.herdr-customer-layout/files" || fail "install record does not preserve the layout path"
+python3 - "$roundtrip/layouts/spaces-tree.json" <<'PY'
+import json
+import sys
+
+assert json.load(open(sys.argv[1]))["title"] == "Spaces Tree"
+PY
+cmp -s "$ROOT/layouts/spaces-tree.json" "$roundtrip/layouts/spaces-tree.json" || fail "installed layout differs from package source"
 for mod in $mods; do
   cmp "$ROOT/mods/$mod/main.js" "$roundtrip/mods/$mod/main.js"
   cmp "$ROOT/mods/$mod/mod.json" "$roundtrip/mods/$mod/mod.json"
@@ -112,13 +118,13 @@ cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip 
 legacy="$TMP/legacy/app-home"
 seed_home "$legacy"
 package=$(extract_package "$TMP/legacy/extract")
-mv "$package/layouts/Spaces Tree.json" "$package/layouts/customer.json"
+mv "$package/layouts/spaces-tree.json" "$package/layouts/customer.json"
 python3 - "$package/inventory.sh" "$package/manifest.txt" <<'PY'
 import pathlib
 import sys
 
 for path in map(pathlib.Path, sys.argv[1:]):
-    path.write_text(path.read_text().replace("layouts/Spaces Tree.json", "layouts/customer.json"))
+    path.write_text(path.read_text().replace("layouts/spaces-tree.json", "layouts/customer.json"))
 PY
 HOME="$TMP/legacy/fake-home" HERDR_APP_HOME="$legacy" "$package/install.sh"
 awk -F "$tab" 'BEGIN { OFS = " " } { print $1, $2, $3 }' "$legacy/.herdr-customer-layout/files" > "$legacy/.herdr-customer-layout/files.legacy"
@@ -129,10 +135,29 @@ HOME="$TMP/legacy/fake-home" HERDR_APP_HOME="$legacy" "$ROOT/package/uninstall.s
 [ ! -e "$legacy/layouts/customer.json" ] || fail "uninstall kept the legacy layout"
 [ ! -e "$legacy/.herdr-customer-layout" ] && [ ! -L "$legacy/.herdr-customer-layout" ] || fail "legacy uninstall left installer metadata"
 
+transient="$TMP/transient/app-home"
+seed_home "$transient"
+package=$(extract_package "$TMP/transient/extract")
+mv "$package/layouts/spaces-tree.json" "$package/layouts/Spaces Tree.json"
+python3 - "$package/inventory.sh" "$package/manifest.txt" <<'PY'
+import pathlib
+import sys
+
+for path in map(pathlib.Path, sys.argv[1:]):
+    text = path.read_text().replace("layouts/spaces-tree.json", "layouts/Spaces Tree.json")
+    if path.name == "inventory.sh":
+        text = text.replace("printf '%s\\n' layouts/Spaces Tree.json", "printf '%s\\n' 'layouts/Spaces Tree.json'")
+    path.write_text(text)
+PY
+HOME="$TMP/transient/fake-home" HERDR_APP_HOME="$transient" "$package/install.sh"
+HOME="$TMP/transient/fake-home" HERDR_APP_HOME="$transient" "$ROOT/package/uninstall.sh"
+[ ! -e "$transient/layouts/Spaces Tree.json" ] || fail "uninstall kept the transient spaced layout"
+[ ! -e "$transient/.herdr-customer-layout" ] && [ ! -L "$transient/.herdr-customer-layout" ] || fail "transient uninstall left installer metadata"
+
 invalid="$TMP/invalid-package/app-home"
 seed_home "$invalid"
 package=$(extract_package "$TMP/invalid-package/extract")
-printf '%s\n' 'layouts/Spaces Tree.json' > "$package/manifest.txt"
+printf '%s\n' layouts/spaces-tree.json > "$package/manifest.txt"
 assert_install_fails_unchanged "$invalid" "$package"
 
 empty="$TMP/empty-parents/app-home"
@@ -146,7 +171,7 @@ for collision in layout mod; do
   home="$TMP/collision-$collision/app-home"
   seed_home "$home"
   if [ "$collision" = layout ]; then
-    printf '%s\n' 'existing Spaces Tree layout' > "$home/layouts/Spaces Tree.json"
+    printf '%s\n' 'existing Spaces Tree layout' > "$home/layouts/spaces-tree.json"
   else
     mkdir "$home/mods/customer-agents"
     printf '%s\n' 'existing customer mod' > "$home/mods/customer-agents/main.js"
@@ -165,7 +190,7 @@ HOME="$TMP/preserved/fake-home" HERDR_APP_HOME="$preserved" "$package/uninstall.
 grep -F '// user edit' "$preserved/mods/customer-agents/main.js" >/dev/null || fail "uninstall removed edited customer file"
 [ -f "$preserved/mods/customer-agents/user-note.txt" ] || fail "uninstall removed extra customer file"
 [ ! -e "$preserved/mods/customer-agents/mod.json" ] || fail "uninstall kept unchanged customer file"
-[ ! -e "$preserved/layouts/Spaces Tree.json" ] || fail "uninstall kept unchanged layout"
+[ ! -e "$preserved/layouts/spaces-tree.json" ] || fail "uninstall kept unchanged layout"
 [ ! -e "$preserved/.herdr-customer-layout" ] && [ ! -L "$preserved/.herdr-customer-layout" ] || fail "preserving user files left installer metadata"
 
 real_home="$TMP/symlink-home/real"
@@ -175,7 +200,7 @@ package=$(extract_package "$TMP/symlink-home/extract")
 if HOME="$TMP/symlink-home/fake-home" HERDR_APP_HOME="$TMP/symlink-home/app-home" "$package/install.sh"; then
   fail "install followed symlinked app home"
 fi
-[ ! -e "$real_home/layouts/Spaces Tree.json" ] || fail "symlinked app home wrote outside target"
+[ ! -e "$real_home/layouts/spaces-tree.json" ] || fail "symlinked app home wrote outside target"
 
 outside="$TMP/symlink-ancestor/outside"
 mkdir -p "$outside"
@@ -184,7 +209,7 @@ package=$(extract_package "$TMP/symlink-ancestor/extract")
 if HOME="$TMP/symlink-ancestor/fake-home" HERDR_APP_HOME="$TMP/symlink-ancestor/redirect/app-home" "$package/install.sh"; then
   fail "install followed a symlinked app-home ancestor"
 fi
-[ ! -e "$outside/app-home/layouts/Spaces Tree.json" ] || fail "symlinked app-home ancestor wrote outside target"
+[ ! -e "$outside/app-home/layouts/spaces-tree.json" ] || fail "symlinked app-home ancestor wrote outside target"
 
 for parent in layouts mods mods/customer-tabs; do
   home="$TMP/symlink-$parent/app-home"
@@ -197,7 +222,7 @@ for parent in layouts mods mods/customer-tabs; do
   if HOME="$TMP/symlink-$parent/fake-home" HERDR_APP_HOME="$home" "$package/install.sh"; then
     fail "install followed symlinked $parent parent"
   fi
-  [ ! -e "$outside/Spaces Tree.json" ] && [ ! -e "$outside/customer-agents" ] || fail "symlinked $parent parent wrote outside target"
+  [ ! -e "$outside/spaces-tree.json" ] && [ ! -e "$outside/customer-agents" ] || fail "symlinked $parent parent wrote outside target"
 done
 
 printf '%s\n' 'PASS: customer layout package round trip is isolated and preserves user state'

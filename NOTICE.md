@@ -1,6 +1,6 @@
 # Upstream notices
 
-This is a customer layout for [Herdr Desktop](https://herdr.dev/), not a distribution of the Herdr application. `layouts/Spaces Tree.json` adapts the shipped main layout. The following JavaScript files adapt shipped mods:
+This is a customer layout for [Herdr Desktop](https://herdr.dev/), not a distribution of the Herdr application. `layouts/spaces-tree.json` adapts the shipped main layout. The following JavaScript files adapt shipped mods:
 
 - `mods/customer-agents/main.js`: Agents, changed to a combined space/tab/terminal tree with folder labels.
 - `mods/customer-tabs/main.js`: Tabs, changed to open Files as a floating window and keep Changes docked.

@@ -6,7 +6,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
 HERDR_APP_HOME="$TMP/home" "$ROOT/scripts/sync-dev.sh"
-python3 - "$TMP/home/layouts/Spaces Tree.json" <<'PY'
+python3 - "$TMP/home/layouts/spaces-tree.json" <<'PY'
 import json
 import sys
 

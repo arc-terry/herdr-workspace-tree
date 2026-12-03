@@ -1,5 +1,6 @@
 {
   "id": "root",
+  "title": "Spaces Tree",
   "type": "row",
   "titlebar": "none",
   "traffic_lights": [
