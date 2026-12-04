@@ -6,14 +6,14 @@ A Herdr Desktop layout for switching between agents and shells without losing th
 
 ## What you see
 
-Start with a titlebar-free horizontal row on the theme’s canvas. On the left, a 268 px sidebar contains the 46 px workspace brand, one scrolling **Workspace** tree, and the 69 px workspace footer. On the right, stack a 42 px tab bar, the active tab’s panes, and a 28 px status bar. Frame terminals with an always-visible 30 px pane header, a rounded border and an accent focus outline. Use Herdr theme colors and the user’s fonts; no custom theme or keybindings are required.
+Start with a titlebar-free horizontal row on the theme’s canvas. On the left, a 268 px sidebar contains the 46 px workspace brand, a vertically divided native **Spaces** panel above a scrolling **Forest** tree, and the 69 px workspace footer. The panels begin at equal weight with 90 px minima, have separate scrollbars, and the divider resizes only their heights. On the right, stack a 42 px tab bar, the active tab’s panes, and a 28 px status bar. Frame terminals with an always-visible 30 px pane header, a rounded border and an accent focus outline. Use Herdr theme colors and the user’s fonts; no custom theme or keybindings are required.
 
-The tree starts with real spaces, then their tabs, even if empty. In each tab show root agents, their live child agents, and sibling shells. For example, a lead and a shell can share a tab; folding the lead hides the reviewer below it, not the shell. Use the full terminal address (including a remote prefix) alongside `name · folder`. Use the last component of that terminal’s live pane cwd, or its own foreground cwd if available. Omit the suffix rather than guessing from its parent or launch folder.
+Spaces is the shipped Herdr view: it presents machines, worktrees, drag reorder, and new-space controls. Forest starts with real spaces, then their tabs, even if empty. In each tab show root agents, their live child agents, and sibling shells. For example, a lead and a shell can share a tab; folding the lead hides the reviewer below it, not the shell. Use the full terminal address (including a remote prefix) alongside `name · folder`; direct shells also show the elapsed suffix since Forest first observed their host status. Use the last component of that terminal’s live pane cwd, or its own foreground cwd if available. Omit the suffix rather than guessing from its parent or launch folder.
 
 ## How it behaves
 
-- A heading name selects its space or tab by ID; a separate chevron folds without navigating. Highlight the active tab in the active space. Group unassigned terminals under fallback headings instead of inventing a navigation target. **+ New space** remains available with an empty tree.
-- Clicking a terminal with a pane focuses it. A child without a pane opens in Herdr’s peek view. A pinned child is still drawn only once. Show working agents with a spinner, blocked agents with a needs-attention mark, done with a dot and idle with a ring. An unlisted child’s error counts as blocked and its done as idle. Below 160 px, switch to the compact agent rail: addresses and status, not folders or space headings.
+- Selecting a different native Space expands its Forest space and active tab, collapses other Forest space branches, and scrolls the selected path into view. An empty space reveals its space heading; a loading snapshot defers until its path returns. Re-clicking the already active native space does not reset Forest. A Forest heading name selects its space or tab by ID; a separate chevron folds without navigating. Group unassigned terminals under fallback headings instead of inventing a navigation target. **+ New space** remains available with an empty tree.
+- Clicking a terminal with a pane focuses it. A child without a pane opens in Herdr’s peek view. A pinned child is still drawn only once. Show working agents with a spinner, blocked agents with a needs-attention mark, done with a dot and idle with a ring. An unlisted child’s error counts as blocked and its done as idle. Below 160 px, native Spaces and Forest both use their compact rails; Forest omits space/tab headings.
 - **Files** opens one keyed, nonmodal 520 × 640 window. Use a 36 px draggable header and an explicit **×** close button. Stop press propagation on the close control and browser body so browsing does not drag the window. Opening Files again must not stack another copy. Browse folders and read bounded, read-only previews; never resize the underlying terminal.
 - Leave **Changes** as the only child of the initially hidden 368 px dock. Its toolbar control respects Herdr’s enabled panels. Switching tabs or layouts must not rename anything to make labels match.
 
@@ -23,12 +23,12 @@ Use `layouts/spaces-tree.json` and these four sibling modules under `mods/`:
 
 | Mod | Responsibility and host interfaces |
 |---|---|
-| `customer-agents` | Build the tree from `spaces()`, `panes()`, `agents()` and `terminals()`. Use `focused()` for selection, `run()` for navigation, pin, peek and sidebar sizing, and local state for folding and status age. |
+| `customer-agents` | Build Forest from `spaces()`, `panes()`, `agents()` and `terminals()`. Use `focused()` for selection, `run()` for navigation, pin, peek and sidebar sizing, local fold/status state, and `ScrollHandle` to reveal the active host path. |
 | `customer-tabs` | Draw the tabs and toolbar. Use `openOverlay()` with key `customer-files-window` for Files and layout show/select/hide commands for Changes. |
 | `customer-files-window` | Draw the Files header, reuse the shipped file icon, and call `closeOverlay(props().overlay)` from **×**. |
 | `customer-files` | Render the focused folder; list it with `sh` or PowerShell and annotate entries with read-only Git commands via `exec`. Use `readTextFile` for previews and `watchFolder` for local changes. Remote operations target the selected machine. |
 
-Reuse the shipped `workspace-chrome`, `pane`, `workspace-status` and `changes` blocks, and shipped icon assets. Do not copy them or overwrite the shipped `main` layout. The checked-in layout and runtime mod files are sufficient for the gallery entry; the optional local installer records ownership for uninstall.
+Reuse the shipped `spaces`, `workspace-chrome`, `pane`, `workspace-status` and `changes` blocks, and shipped icon assets. Do not copy them or overwrite the shipped `main` layout. The checked-in layout and runtime mod files are sufficient for the gallery entry; the optional local installer records ownership for uninstall.
 
 ## Watch out
 
@@ -36,7 +36,7 @@ Files reads outside the mod directory by design: it shows the focused terminal�
 
 ## Done when
 
-1. In a disposable Herdr home, the `Spaces Tree` layout loads and `herdr-app check` passes for all four mods.
-2. Select and fold spaces and tabs independently. Fold a parent: its child disappears, its sibling shell stays visible. A shell changing folder updates only its own suffix.
+1. In a disposable Herdr home, the `Spaces Tree` layout loads with native Spaces above Forest and `herdr-app check` passes for all four customer mods.
+2. Select a different native Space: its Forest path expands, all other Forest spaces collapse, and the path scrolls into view. Fold a parent: its child disappears, its sibling shell stays visible. A shell changing folder updates only its own folder suffix.
 3. Open Files twice: there’s one window. Read a file, move the window, close it, and confirm the terminal beneath kept its size. Changes still docks when enabled.
 4. Uninstall the archive in the disposable home: installed layout and unchanged mod sources disappear; pre-existing files and user edits survive.

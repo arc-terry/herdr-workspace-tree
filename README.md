@@ -1,6 +1,6 @@
 # Customer Workspace for Herdr
 
-Navigate spaces, tabs, agents and shells from one sidebar. Each terminal keeps its address and shows its current folder when available. Open **Files** over the terminal to read a file without shrinking the pane. **Changes** stays docked.
+Navigate native Spaces plus the Forest tab/agent/shell tree from one sidebar. Each terminal keeps its address, current folder, and elapsed status time when available. Open **Files** over the terminal to read a file without shrinking the pane. **Changes** stays docked.
 
 ![Workspace tree with a project lead, nested reviewer, shell and floating Files browser in a demo project](preview.png)
 
@@ -18,8 +18,8 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 
 ## Use the workspace
 
-- Click a space or tab **name** to switch; click its **chevron** to fold without switching. Empty tabs stay selectable. **+ New space** creates a space.
-- Child agents nest under their parent; shells stay alongside root agents. Select a terminal to focus its pane, or peek if it has no pane. The narrow rail shows agent addresses only.
+- Native **Spaces** sits above **Forest**. Selecting a different space expands that Forest space and its active tab, collapses other Forest spaces, and scrolls the path into view. Re-clicking the already active native space does not reset Forest.
+- Forest headings select their space or tab by ID; their chevrons fold without navigating. Child agents nest under their parent; shells stay alongside root agents and show the same elapsed-status suffix. Select a terminal to focus its pane, or peek if it has no pane. The narrow rail shows agent addresses only.
 - **Files** opens a movable, nonmodal browser of the focused terminal’s folder. Drag its header to move it or click **×** to close it. Its size is fixed. **Changes**, when enabled, opens the right-hand Git panel.
 
 ## Uninstall

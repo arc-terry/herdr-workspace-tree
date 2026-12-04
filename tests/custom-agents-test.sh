@@ -38,9 +38,12 @@ with open(sys.argv[1]) as layout_file:
 sidebar_lists = find(layout, "sidebar-lists")
 assert sidebar_lists is not None
 children = sidebar_lists["children"]
-assert [child["id"] for child in children] == ["agents"]
-assert children[0]["content"] == {"mod": "customer-agents"}
-assert find(layout, "spaces") is None
+assert [child["id"] for child in children] == ["spaces", "agents"]
+assert children[0]["content"] == {"mod": "spaces"}
+assert children[1]["content"] == {"mod": "customer-agents"}
+for child in children:
+    assert child["size"] == {"weight": 1}
+    assert child["min"] == 90
 assert find(layout, "brand")["content"] == {"mod": "workspace-chrome"}
 assert find(layout, "sidebar-footer")["content"]["mod"] == "workspace-chrome"
 assert find(layout, "tabs")["content"] == {"mod": "customer-tabs"}

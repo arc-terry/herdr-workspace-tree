@@ -18,7 +18,7 @@ Create a portable local distribution of the merged `customer` layout. It must in
 - `install.sh`, `uninstall.sh`, `inventory.sh`, `manifest.txt`, and `README.md`
 - `NOTICE.md` and `HERDR-LICENSE.txt` (distribution documentation, not installed into the app home)
 
-The layout continues to reference Herdr-shipped `workspace-chrome`, `pane`, `changes`, and `workspace-status` and uses shipped icon assets; they are not copied, edited, or bundled. No settings, active-layout state, layout click state, or app-generated state is packaged.
+The layout continues to reference Herdr-shipped `spaces`, `workspace-chrome`, `pane`, `changes`, and `workspace-status` and uses shipped icon assets; they are not copied, edited, or bundled. No settings, active-layout state, layout click state, or app-generated state is packaged.
 
 `install.sh` targets `$HERDR_APP_HOME` when set, otherwise `$HOME/.config/herdr-app`. It refuses an existing package installation, any destination collision, a symlinked target or parent, unsafe archive layout, or invalid package content before it creates directories or writes files. A successful install writes an owned checksum record under `.herdr-customer-layout/` in the selected app home.
 

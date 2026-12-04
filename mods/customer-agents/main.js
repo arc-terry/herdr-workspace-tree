@@ -1,7 +1,7 @@
 // Adapted from Herdr's Agents mod: a Workspace tree with nested agents, sibling shells and folder labels.
 
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, window, layout } from "herdr";
 
 function find(node, id) {
@@ -77,6 +77,7 @@ function icon(p, size, color) {
 export default class Agents extends View {
   init(_props, cx) {
     this.folded = new Set();
+    this.scroll = ScrollHandle.new();
     // Each agent's last state and when it changed (ms), kept across restarts.
     try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}"); } catch { this.changed = {}; }
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
@@ -87,7 +88,7 @@ export default class Agents extends View {
     cx.timer.every(30000, (cx) => cx.notify());
   }
 
-  // Stamps agents whose state changed. Done and idle count as one: looking at a
+  // Stamps rows whose state changed. Done and idle count as one: looking at a
   // finished agent turns done into idle, and looking isn't the agent doing anything.
   track(list, now) {
     let dirty = false;
@@ -157,7 +158,7 @@ export default class Agents extends View {
     return `${name} · ${folder}`;
   }
 
-  subRow(t, s, shown, compact, showAddress, hasPane = false) {
+  subRow(t, s, shown, compact, showAddress, hasPane = false, when = 0, now = Date.now()) {
     const k = s.t;
     const st = kidStatus(k, this.listed);
     const pic = icon(k.program, 14, t.foreground);
@@ -181,6 +182,7 @@ export default class Agents extends View {
       .when(Boolean(pic), el => el.child(div().mr(8).child(pic)))
       .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(this.terminalLabel(k.address, k.name || k.template || k.program?.name || k.address)))
       .when(showAddress, el => el.child(div().mx(4).flex_none().text_size(10).text_color(t.dim).child(k.address)))
+      .when(Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
       .child(this.status(t, { status: st }, compact));
   }
 
@@ -204,11 +206,11 @@ export default class Agents extends View {
     this.migratePins(all);
     const shown = focused()?.terminal;
     const now = Date.now();
-    this.track(list, now);
+    const direct = all.filter((terminal) => terminal.state === "live" && !this.listed.has(terminal.address) && !terminal.program?.agent);
+    this.track([...list, ...direct], now);
     // Kept child agents have one nested row, while compact mode keeps every agent reachable.
     const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
     list = list.filter((a) => !nested.has(a.address));
-    const direct = all.filter((terminal) => terminal.state === "live" && !this.listed.has(terminal.address) && !terminal.program?.agent);
     const pinned = list.filter((a) => a.pinned);
     list = [...pinned, ...list.filter((a) => !a.pinned)];
 
@@ -325,6 +327,25 @@ export default class Agents extends View {
     for (const pane of paneList) if (pane.terminal && pane.cwd) this.cwdByAddress.set(pane.terminal, pane.cwd);
     const groups = customSections(spaceList, list, direct, terminalPanes);
     const activeSpace = spaceList.find((space) => space.active);
+    const activeTab = activeSpace?.tabs.find((tab) => tab.active);
+    const activePath = activeSpace && `${activeSpace.id}\u0000${activeTab?.id ?? ""}`;
+    if (activePath) {
+      const initial = this.activePath === undefined;
+      const changed = !initial && activePath !== this.activePath;
+      const known = this.spaceIds ?? new Set(spaceList.map(space => space.id));
+      for (const space of spaceList) if (space.id !== activeSpace.id && (changed || !known.has(space.id))) this.folded.add(`sp-${space.id}`);
+      if (changed) {
+        this.folded.delete(`sp-${activeSpace.id}`);
+        if (activeTab) this.folded.delete(`tab-${activeTab.id}`);
+      }
+      this.activePath = activePath;
+      this.spaceIds = new Set(spaceList.map(space => space.id));
+    } else {
+      this.activePath = null;
+      this.revealedPath = null;
+      this.revealedAt = -1;
+      this.spaceIds = new Set();
+    }
 
     // A real host heading selects; its chevron folds. Synthetic headings have no
     // navigation target, so their heading remains a fold control.
@@ -369,14 +390,25 @@ export default class Agents extends View {
           })
           .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim))));
     };
-    const terminalRow = terminal => this.subRow(t, { t: terminal, lines: [] }, shown, false, true, terminalPanes.has(terminal.address));
+    const terminalRow = terminal => this.subRow(t, { t: terminal, lines: [] }, shown, false, true, terminalPanes.has(terminal.address), this.since(terminal), now);
+    let before = 0;
+    let activeAt = -1;
     const groupRows = (g, isTab = false) => {
+      const at = before++;
+      if (g.spaceId === activeSpace?.id && (g.tabId === activeTab?.id || (!activeTab && !g.tabId))) activeAt = at;
       const heading = header(g, isTab);
       if (this.folded.has(g.id)) return [heading];
       if (g.tabs) return [heading, ...g.tabs.flatMap(tab => groupRows(tab, true))];
-      return [heading, ...g.members.flatMap(withKids), ...g.terminals.map(terminalRow)];
+      const items = [...g.members.flatMap(withKids), ...g.terminals.map(terminalRow)];
+      before += items.length;
+      return [heading, ...items];
     };
     const rows = collapsed ? list.flatMap(withKids) : groups.flatMap(g => groupRows(g));
+    if (activePath && (activePath !== this.revealedPath || activeAt !== this.revealedAt)) {
+      this.revealedPath = activePath;
+      this.revealedAt = activeAt;
+      if (activeAt >= 0) this.scroll.scroll_to_item(activeAt);
+    }
 
     return v_flex()
       .size_full()
@@ -395,7 +427,7 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Workspace"))
+            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Forest"))
             .child(div()
               .id("new-space")
               .text_size(11)
@@ -406,7 +438,8 @@ export default class Agents extends View {
               .child("+ New space")),
         ),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))
+      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+        .on_size_change((_size, cx) => { if (this.revealedAt >= 0) { this.scroll.scroll_to_item(this.revealedAt); cx.notify(); } }).children(rows))
       .when(collapsed, (el) =>
         el.child(
           h_flex()
