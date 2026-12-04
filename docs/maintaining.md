@@ -18,6 +18,28 @@ The package test builds the archive, installs into a fresh temporary app home, r
 
 Mod checks may warn about a stranded timer; they don’t exercise every later UI interaction. Files can move but not resize on the tested Herdr host. The project uses the user’s theme; the sync script still supports a future `themes/` directory, but the package contains no themes.
 
+### Disposable live release check
+
+For a live smoke test or preview capture, isolate both Herdr Core and the app home. Herdr Core’s test guidance requires a separate `HC_SESSION` and scratch XDG paths. Use a short `/tmp` root and a short unique session name because Unix socket paths are limited; run every `hc` and `herdr-app` command below in this same shell:
+
+```sh
+root=$(mktemp -d /tmp/herdr-release.XXXXXX)
+export HOME="$root/home"
+export XDG_CONFIG_HOME="$root/xdg"
+export XDG_RUNTIME_DIR="$root/run"
+export HC_SESSION="r$$"
+export HERDR_APP_HOME="$root/app"
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"
+
+hc server status --json # starts or reaches only this scoped core
+# Start the disposable app, select Spaces Tree, and run the live smoke test.
+# Before removing $root, stop only this scoped core in this same shell:
+hc server stop
+rm -rf "$root"
+```
+
+Use only synthetic files and terminals in this environment. Confirm its terminal list before creating demo data; never point this procedure at a user core, native app home, or real terminal. Do not use pointer/key automation on a user display.
+
 ## Versioning and releases
 
 Use annotated source tags in the form `vMAJOR.MINOR.PATCH`. The tag is the release provenance; do not add a version file or version the ignored local `dist/` archive. After the release gate below passes, the first public release is `v0.1.0`.
@@ -48,3 +70,10 @@ A tested host version is a known-good observation, not an implied supported rang
 - Confirm redistribution of the Herdr-derived files and license/notice coverage; see [NOTICE.md](../NOTICE.md). The owner must decide the terms for original contributions. Do not assume publishing source grants a blanket license.
 - Keep `README.md`, `RECIPE.md`, and `preview.png` at the root with `layouts/` and `mods/`. The preview is a real Herdr frame with a disposable Atlas workspace, demo terminals, and no customer data. Use a separate test core **and** app home when recapturing it; do not use a screenshot of the user’s real window.
 - After the owner approves publication, push the approved tree to a public GitHub repo with the topic **`herdr-layout`**. No archive upload is needed. See [Gallery → Share yours](https://herdr.dev/gallery/#share). No publish or deploy is part of the build.
+
+### Owner decisions before publication
+
+- [ ] Confirm that the owner has authority to publish this repository and approves every reachable history item, author identity, customer wording, documented local path, and screenshot that will be public.
+- [ ] Confirm redistribution of the Herdr-derived material and choose the license/terms for original contributions. `NOTICE.md` and `HERDR-LICENSE.txt` do not make that choice.
+- [ ] Approve the release-note compatibility wording and the exact tested-host record; do not turn a tested version into an unsupported version range.
+- [ ] Approve creating the annotated tag, any GitHub release, and publication only after the release gate passes.
