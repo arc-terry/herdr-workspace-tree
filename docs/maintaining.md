@@ -38,7 +38,7 @@ hc server stop
 rm -rf "$root"
 ```
 
-Use only synthetic files and terminals in this environment. Confirm its terminal list before creating demo data; never point this procedure at a user core, native app home, or real terminal. Do not use pointer/key automation on a user display.
+Use only synthetic files and terminals in this environment. Confirm its terminal list before creating demo data; never point this procedure at a user core, native app home, or real terminal. A first-run welcome frame may need manual dismissal in the disposable window; never use display automation or capture that frame as the gallery preview. Do not use pointer/key automation on a user display.
 
 ## Versioning and releases
 
