@@ -18,6 +18,30 @@ The package test builds the archive, installs into a fresh temporary app home, r
 
 Mod checks may warn about a stranded timer; they don’t exercise every later UI interaction. Files can move but not resize on the tested Herdr host. The project uses the user’s theme; the sync script still supports a future `themes/` directory, but the package contains no themes.
 
+## Versioning and releases
+
+Use annotated source tags in the form `vMAJOR.MINOR.PATCH`. The tag is the release provenance; do not add a version file or version the ignored local `dist/` archive. After the release gate below passes, the first public release is `v0.1.0`.
+
+Before `v1.0.0`, use PATCH for backward-compatible fixes or documentation changes that preserve the documented contract, and MINOR for features or any break. From `v1.0.0`, use SemVer: MAJOR for breaking changes, MINOR for backward-compatible features, and PATCH for backward-compatible fixes. A break includes changing or removing the `spaces-tree` layout ID, a `customer-*` mod ID, a packaged path, installer/uninstaller collision or preservation behavior, a required Herdr host capability, or a documented interaction.
+
+Tag only a clean, reviewed release commit after:
+
+1. the full automated suite above;
+2. a disposable-home package build, install, all four `herdr-app check` calls, and uninstall/preservation check;
+3. a live smoke test in a disposable Herdr environment covering layout selection, Spaces/Forest navigation and folds, Files opening once/moving/closing, and Changes docking; and
+4. a release-note record of the exact `herdr-app --version`, `hc --version` when used, OS/architecture, and test date.
+
+A tested host version is a known-good observation, not an implied supported range or minimum. State a minimum only after testing that minimum. Keep release notes concise:
+
+```md
+## v0.1.0 — initial public Spaces Tree layout
+
+- Adds the Spaces + Forest layout, floating Files, and safe local install/uninstall.
+- Tested with: Herdr Desktop <exact `herdr-app --version`>; hc <exact version if used>; <OS/architecture>; <date>.
+- Validation: full suite; disposable-home package/install/check/uninstall; live smoke test.
+- Upgrade: select another layout, uninstall any prior package, then install. Edited files are preserved and can require manual collision resolution.
+```
+
 ## Before making this repo public
 
 - Review the **full history that will be pushed**, author emails, old plans, screenshots and paths for disclosure. Consolidating docs in the current tree does not erase older commits. If customer approval does not cover history, do not push it.

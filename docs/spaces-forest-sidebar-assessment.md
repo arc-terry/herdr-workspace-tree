@@ -20,7 +20,7 @@ workspace footer                  69 px
 
 - Before this feature, `layouts/spaces-tree.json` had a `sidebar-lists` column containing only `customer-agents`; the implemented layout now adds native `spaces` above it.
 - Forest implementation: `mods/customer-agents/main.js` creates the space/tab/agent/shell tree, terminal navigation, compact rail, direct-shell elapsed suffixes, its own vertical scroller (`ag-list`), and accordion reveal of the active native-space path. Its visible heading is `Forest`.
-- Native reference: `/Users/terryyu/.herdr-dev/mods/spaces/main.js` (also installed at `/Users/terryyu/.config/herdr-app/mods/spaces/main.js`) and native `layouts/main.json`. Host versions observed: `herdr-app 0.1.20`, `hc 0.1.23`.
+- Native reference: the shipped `spaces` mod in an isolated development app home and native `layouts/main.json`. Development host observation: `herdr-app 0.1.20`, `hc 0.1.23`; this is not release compatibility evidence.
 - The native main layout already demonstrates the exact structural split: `sidebar-lists` contains `spaces` then `agents`, both `{ "size": { "weight": 1 }, "min": 90 }`. The native Spaces mod owns its own header and scrollbar.
 
 ## Exact implementation scope
