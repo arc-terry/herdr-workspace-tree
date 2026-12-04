@@ -71,7 +71,9 @@ const click = (node) => {
   node.onClick?.(null, { stop_propagation() { event.stopped = true; }, notify() {} });
   return event;
 };
-assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sp-other', 'tab-other-tab', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-remote/t4']);
+assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sp-other', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-remote/t4']);
+assert(!view.folded.has('sp-s') && !view.folded.has('tab-a'), 'initial Forest shows the selected space and active tab');
+assert(view.folded.has('sp-other'), 'initial Forest collapses non-active spaces');
 assert.deepEqual(text(list(render())).filter(value => /^(?:t1|t2|t3|remote\/t4)$/.test(value)).sort(), ['remote/t4', 't1', 't2', 't3']);
 const rowLabels = () => ['ag-t1', 'sub-t2', 'sub-t3', 'sub-remote/t4'].map(id => text(find(render(), id))[0]);
 assert.deepEqual(rowLabels(), ['Pi · project', 'Pi · review', 'zsh · scripts', 'zsh · feature one']);

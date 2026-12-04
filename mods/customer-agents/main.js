@@ -332,7 +332,7 @@ export default class Agents extends View {
     if (activePath) {
       const initial = this.activePath === undefined;
       const changed = !initial && activePath !== this.activePath;
-      const known = this.spaceIds ?? new Set(spaceList.map(space => space.id));
+      const known = this.spaceIds ?? new Set();
       for (const space of spaceList) if (space.id !== activeSpace.id && (changed || !known.has(space.id))) this.folded.add(`sp-${space.id}`);
       if (changed) {
         this.folded.delete(`sp-${activeSpace.id}`);
