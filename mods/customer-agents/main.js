@@ -203,6 +203,7 @@ export default class Agents extends View {
     let list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
+    const workingSpaces = new Set(list.filter((a) => a.status === "working" || this.tree(all, a.address).some(({ t }) => t.status === "working")).map((a) => a.space));
     this.migratePins(all);
     const shown = focused()?.terminal;
     const now = Date.now();
@@ -378,6 +379,7 @@ export default class Agents extends View {
           if (g.tabId) run("tab.select", { id: g.tabId });
         })
         .child(div().truncate().text_color(t.dim).child(g.label))
+        .when(!isTab && workingSpaces.has(g.spaceId), (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .child(div().flex_1())
         .when(canFold, (el) => el.child(div()
           .id(`fold-${g.id}`)
