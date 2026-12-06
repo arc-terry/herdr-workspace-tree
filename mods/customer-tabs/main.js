@@ -88,7 +88,7 @@ export default class CustomerTabs extends View {
   }
 
   openFiles() {
-    if (shared(FILES_OPEN)) {
+    if (shared(FILES_OPEN) && this.filesOverlay) {
       closeOverlay(this.filesOverlay);
       this.filesOverlay = null;
       setShared(FILES_OPEN, false);

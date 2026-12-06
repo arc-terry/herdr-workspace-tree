@@ -70,6 +70,13 @@ assert.deepEqual(state.closed, ['files-overlay'], 'second Files click closes the
 assert.equal(state.shared['customer-files-open'], false, 'second Files click clears the open state');
 assert.equal(state.overlays.length, 1, 'second click does not replace the keyed window');
 
+click(find(render(), 'panel-files'));
+const reloaded = new CustomerTabs();
+reloaded.init();
+click(find(reloaded.render(), 'panel-files'));
+assert.deepEqual(state.closed, ['files-overlay'], 'a reloaded toolbar does not close an unknown overlay ID');
+assert.equal(state.shared['customer-files-open'], true, 'a reloaded toolbar replaces the keyed window as open');
+
 state.runs.length = 0;
 click(find(render(), 'panel-changes'));
 assert.deepEqual(state.runs, [['layout.select', { stack: 'panel-body', child: 'changes' }], ['layout.show', { id: 'panel' }]]);
