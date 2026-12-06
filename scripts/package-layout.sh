@@ -28,7 +28,7 @@ done < "$ROOT/package/manifest.txt"
 for path in install.sh uninstall.sh inventory.sh manifest.txt README.md; do
   copy_file "$ROOT/package/$path" "$PACKAGE/$path"
 done
-for path in HERDR-LICENSE.txt NOTICE.md; do
+for path in HERDR-LICENSE.txt LICENSE NOTICE.md; do
   copy_file "$ROOT/$path" "$PACKAGE/$path"
 done
 chmod 755 "$PACKAGE/install.sh" "$PACKAGE/uninstall.sh"

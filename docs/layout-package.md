@@ -2,7 +2,7 @@
 
 ## Intent
 
-Create a portable local distribution of the merged `customer` layout. It must install only the customer-owned layout and runtime mods, leave Herdr's shipped mods as references, and never select a layout or edit ordinary user settings.
+Create a portable local distribution of the `spaces-tree` layout. It must install only the customer-owned layout and runtime mods, leave Herdr's shipped mods as references, and never select a layout or edit ordinary user settings.
 
 ## Sources
 
@@ -16,7 +16,7 @@ Create a portable local distribution of the merged `customer` layout. It must in
 - `layouts/spaces-tree.json`
 - `mods/customer-agents/`, `mods/customer-tabs/`, `mods/customer-files-window/`, `mods/customer-files/` (`main.js` and `mod.json` for each)
 - `install.sh`, `uninstall.sh`, `inventory.sh`, `manifest.txt`, and `README.md`
-- `NOTICE.md` and `HERDR-LICENSE.txt` (distribution documentation, not installed into the app home)
+- `LICENSE`, `NOTICE.md` and `HERDR-LICENSE.txt` (distribution documentation, not installed into the app home)
 
 The layout continues to reference Herdr-shipped `spaces`, `workspace-chrome`, `pane`, `changes`, and `workspace-status` and uses shipped icon assets; they are not copied, edited, or bundled. No settings, active-layout state, layout click state, or app-generated state is packaged.
 

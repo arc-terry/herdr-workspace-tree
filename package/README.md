@@ -1,6 +1,6 @@
 # Customer layout package
 
-Upstream source notices and license text are included in `NOTICE.md` and `HERDR-LICENSE.txt` beside this file.
+This project is licensed under Apache-2.0. Source notices and the license text are included in `NOTICE.md` and `HERDR-LICENSE.txt` beside this file.
 
 Install is user-invoked and does not activate the layout:
 

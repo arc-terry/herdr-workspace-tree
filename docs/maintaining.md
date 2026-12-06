@@ -67,13 +67,13 @@ A tested host version is a known-good observation, not an implied supported rang
 ## Before making this repo public
 
 - Review the **full history that will be pushed**, author emails, old plans, screenshots and paths for disclosure. Consolidating docs in the current tree does not erase older commits. If customer approval does not cover history, do not push it.
-- Confirm redistribution of the Herdr-derived files and license/notice coverage; see [NOTICE.md](../NOTICE.md). The owner must decide the terms for original contributions. Do not assume publishing source grants a blanket license.
+- Confirm redistribution of the Herdr-derived files and license/notice coverage; see [NOTICE.md](../NOTICE.md). Original contributions are licensed under [Apache-2.0](../LICENSE).
 - Keep `README.md`, `RECIPE.md`, and `preview.png` at the root with `layouts/` and `mods/`. The preview is a real Herdr frame with a disposable Atlas workspace, demo terminals, and no customer data. Use a separate test core **and** app home when recapturing it; do not use a screenshot of the user’s real window.
 - After the owner approves publication, push the approved tree to a public GitHub repo with the topic **`herdr-layout`**. No archive upload is needed. See [Gallery → Share yours](https://herdr.dev/gallery/#share). No publish or deploy is part of the build.
 
 ### Owner decisions before publication
 
-- [ ] Confirm that the owner has authority to publish this repository and approves every reachable history item, author identity, customer wording, documented local path, and screenshot that will be public.
-- [ ] Confirm redistribution of the Herdr-derived material and choose the license/terms for original contributions. `NOTICE.md` and `HERDR-LICENSE.txt` do not make that choice.
+- [x] Owner approved the existing public history and notices, including disclosure.
+- [x] Owner confirmed redistribution of Herdr-derived material and authority to license original contributions under Apache-2.0.
 - [ ] Approve the release-note compatibility wording and the exact tested-host record; do not turn a tested version into an unsupported version range.
 - [ ] Approve creating the annotated tag, any GitHub release, and publication only after the release gate passes.

@@ -1,4 +1,4 @@
-# Customer Workspace for Herdr
+# Spaces Tree for Herdr
 
 Navigate native Spaces plus the Forest tab/agent/shell tree from one sidebar. Each terminal keeps its address, current folder, and elapsed status time when available. Open **Files** over the terminal to read a file without shrinking the pane. **Changes** stays docked.
 
@@ -36,4 +36,4 @@ The uninstaller removes unchanged package files. It preserves user edits, unrela
 
 See [DEVELOP.md](DEVELOP.md) for what to edit, how to launch a checkout-local window with `scripts/dev.sh`, and how to sync and check changes without installing them into native Herdr.
 
-The [recipe](RECIPE.md) describes how to rebuild the layout. The [maintainer notes](docs/maintaining.md) list the tests, known limitations and gallery release checks. See [notices](NOTICE.md) for upstream components.
+The [recipe](RECIPE.md) describes how to rebuild the layout. The [maintainer notes](docs/maintaining.md) list the tests, known limitations and gallery release checks. Licensed under [Apache-2.0](LICENSE); see [notices](NOTICE.md) for upstream components.
