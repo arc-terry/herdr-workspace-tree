@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
-const state = { closed: [] };
+const state = { closed: [], shared: {} };
 const host = {
   props: () => ({ overlay: 'files-overlay' }),
   closeOverlay: (id) => { state.closed.push(id); },
+  setShared: (key, value) => { state.shared[key] = value; },
   spaces: () => [], panes: () => [], focused: () => null,
   exec: async () => ({ code: 1, stdout: '', stderr: '' }), readTextFile: async () => null, watchFolder: () => ({ cancel() {} }),
   theme: () => ({ background: 'background', border: 'border', foreground: 'foreground', dim: 'dim', muted: 'muted' }),
@@ -54,6 +55,7 @@ close.onMouseDown(null, { stop_propagation() { stopped = true; } });
 assert(stopped, 'close control does not begin dragging');
 close.onClick();
 assert.deepEqual(state.closed, ['files-overlay']);
+assert.equal(state.shared['customer-files-open'], false, 'header close clears the Files open state');
 
 const browser = new Files();
 const cx = { timer: { every() {} }, notify() {}, spawn() {} };

@@ -14,7 +14,7 @@ Spaces is the shipped Herdr view: it presents machines, worktrees, drag reorder,
 
 - Selecting a different native Space expands its Forest space and active tab, collapses other Forest space branches, and scrolls the selected path into view. An empty space reveals its space heading; a loading snapshot defers until its path returns. Re-clicking the already active native space does not reset Forest. A Forest heading name selects its space or tab by ID; a separate chevron folds without navigating. Group unassigned terminals under fallback headings instead of inventing a navigation target. **+ New space** remains available with an empty tree.
 - Clicking a terminal with a pane focuses it. A child without a pane opens in Herdr’s peek view. A pinned child is still drawn only once. Show working agents with a spinner, blocked agents with a needs-attention mark, done with a dot and idle with a ring. An unlisted child’s error counts as blocked and its done as idle. Below 160 px, native Spaces and Forest both use their compact rails; Forest omits space/tab headings.
-- **Files** opens one keyed, nonmodal 520 × 640 window. Use a 36 px draggable header and an explicit **×** close button. Stop press propagation on the close control and browser body so browsing does not drag the window. Opening Files again must not stack another copy. Browse folders and read bounded, read-only previews; never resize the underlying terminal.
+- **Files** toggles one keyed, nonmodal 520 × 640 window: the first top-bar click opens it and the second closes it. Its keyed host placement persists across restarts, while it stays closed until clicked again. Use a 36 px draggable header and an explicit **×** close button. Stop press propagation on the close control and browser body so browsing does not drag the window. Browse folders and read bounded, read-only previews; never resize the underlying terminal.
 - Leave **Changes** as the only child of the initially hidden 368 px dock. Its toolbar control respects Herdr’s enabled panels. Switching tabs or layouts must not rename anything to make labels match.
 
 ## Built from
@@ -24,19 +24,19 @@ Use `layouts/spaces-tree.json` and these four sibling modules under `mods/`:
 | Mod | Responsibility and host interfaces |
 |---|---|
 | `customer-agents` | Build Forest from `spaces()`, `panes()`, `agents()` and `terminals()`. Use `focused()` for selection, `run()` for navigation, pin, peek and sidebar sizing, local fold/status state, and `ScrollHandle` to reveal the active host path. |
-| `customer-tabs` | Draw the tabs and toolbar. Use `openOverlay()` with key `customer-files-window` for Files and layout show/select/hide commands for Changes. |
-| `customer-files-window` | Draw the Files header, reuse the shipped file icon, and call `closeOverlay(props().overlay)` from **×**. |
+| `customer-tabs` | Draw the tabs and toolbar. Use keyed `openOverlay()` / `closeOverlay()` plus shared open state for Files, and layout show/select/hide commands for Changes. |
+| `customer-files-window` | Draw the Files header, reuse the shipped file icon, and close **×** with `closeOverlay(props().overlay)` while clearing the shared open state. |
 | `customer-files` | Render the focused folder; list it with `sh` or PowerShell and annotate entries with read-only Git commands via `exec`. Use `readTextFile` for previews and `watchFolder` for local changes. Remote operations target the selected machine. |
 
 Reuse the shipped `spaces`, `workspace-chrome`, `pane`, `workspace-status` and `changes` blocks, and shipped icon assets. Do not copy them or overwrite the shipped `main` layout. The checked-in layout and runtime mod files are sufficient for the gallery entry; the optional local installer records ownership for uninstall.
 
 ## Watch out
 
-Files reads outside the mod directory by design: it shows the focused terminal’s folder, including on a remote machine. It limits listings to 500 entries per folder and 5,000 total, and truncates long text previews. The floating window moves but does not resize. The top tab bar can show a program’s live title while the sidebar shows the stored tab name; this is intentional.
+Files reads outside the mod directory by design: it shows the focused terminal’s folder, including on a remote machine. It limits listings to 500 entries per folder and 5,000 total, and truncates long text previews. The floating window moves and retains its dropped position but does not resize until the separate native capability is available. The top tab bar can show a program’s live title while the sidebar shows the stored tab name; this is intentional.
 
 ## Done when
 
 1. In a disposable Herdr home, the `Spaces Tree` layout loads with native Spaces above Forest and `herdr-app check` passes for all four customer mods.
 2. Select a different native Space: its Forest path expands, all other Forest spaces collapse, and the path scrolls into view. Fold a parent: its child disappears, its sibling shell stays visible. A shell changing folder updates only its own folder suffix.
-3. Open Files twice: there’s one window. Read a file, move the window, close it, and confirm the terminal beneath kept its size. Changes still docks when enabled.
+3. Click Files to open it and again to close it. Read a file, move the window, reopen it after restart to confirm its position returns, and confirm the terminal beneath kept its size. Changes still docks when enabled.
 4. Uninstall the archive in the disposable home: installed layout and unchanged mod sources disappear; pre-existing files and user edits survive.

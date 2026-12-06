@@ -1,7 +1,7 @@
 // Adapted from Herdr's Tabs mod: open Files as a floating window and keep Changes docked.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
+import { spaces, panes, run, openOverlay, closeOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -24,6 +24,8 @@ function label(tab, lead) {
   return (tab.name === prog || !tab.named) && telling ? live : base;
 }
 
+const FILES_OPEN = "customer-files-open";
+
 const filesWindow = {
   id: "customer-files-overlay",
   type: "column",
@@ -35,6 +37,7 @@ const filesWindow = {
 
 export default class CustomerTabs extends View {
   init() {
+    this.filesOverlay = null;
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
@@ -85,7 +88,14 @@ export default class CustomerTabs extends View {
   }
 
   openFiles() {
-    openOverlay({ layout: filesWindow, kind: "window", key: "customer-files-window", width: 520, height: 640 });
+    if (shared(FILES_OPEN)) {
+      closeOverlay(this.filesOverlay);
+      this.filesOverlay = null;
+      setShared(FILES_OPEN, false);
+      return;
+    }
+    this.filesOverlay = openOverlay({ layout: filesWindow, kind: "window", key: "customer-files-window", width: 520, height: 640 });
+    setShared(FILES_OPEN, true);
   }
 
   render() {

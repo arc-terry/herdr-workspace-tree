@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { closeOverlay, props, theme } from "herdr";
+import { closeOverlay, props, setShared, theme } from "herdr";
 
 export default class FilesWindow extends View {
   render() {
@@ -10,7 +10,7 @@ export default class FilesWindow extends View {
       .child(div().flex_1().font_semibold().text_color(t.foreground).child("Files"))
       .child(div().id("customer-files-close").p(4).rounded(5).text_color(t.muted).cursor_pointer().hover(el => el.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(() => closeOverlay(overlay))
+        .on_click(() => { setShared("customer-files-open", false); closeOverlay(overlay); })
         .child("×"));
   }
 }
