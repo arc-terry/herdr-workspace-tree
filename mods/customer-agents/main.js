@@ -203,14 +203,30 @@ export default class Agents extends View {
     let list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
-    const workingSpaces = new Set(list.filter((a) => a.status === "working" || this.tree(all, a.address).some(({ t }) => t.status === "working")).map((a) => a.space));
+    const descendants = new Map(list.map((a) => [a.address, this.tree(all, a.address)]));
+    const listedDescendants = new Set([...descendants.values()].flatMap((kids) => kids.map((kid) => kid.t.address).filter((address) => this.listed.has(address))));
+    const headingCounts = new Map();
+    const counted = new Set();
+    const countStatus = (space, address, status) => {
+      if (counted.has(address)) return;
+      counted.add(address);
+      if (status !== "blocked" && status !== "done" && status !== "working") return;
+      const counts = headingCounts.get(space) ?? { blocked: 0, done: 0, working: 0 };
+      counts[status]++;
+      headingCounts.set(space, counts);
+    };
+    for (const root of list) {
+      if (listedDescendants.has(root.address)) continue;
+      countStatus(root.space, root.address, root.status);
+      for (const kid of descendants.get(root.address) ?? []) countStatus(root.space, kid.t.address, kidStatus(kid.t, this.listed));
+    }
     this.migratePins(all);
     const shown = focused()?.terminal;
     const now = Date.now();
     const direct = all.filter((terminal) => terminal.state === "live" && !this.listed.has(terminal.address) && !terminal.program?.agent);
     this.track([...list, ...direct], now);
     // Kept child agents have one nested row, while compact mode keeps every agent reachable.
-    const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
+    const nested = new Set(collapsed ? [] : listedDescendants);
     list = list.filter((a) => !nested.has(a.address));
     const pinned = list.filter((a) => a.pinned);
     list = [...pinned, ...list.filter((a) => !a.pinned)];
@@ -379,7 +395,9 @@ export default class Agents extends View {
           if (g.tabId) run("tab.select", { id: g.tabId });
         })
         .child(div().truncate().text_color(t.dim).child(g.label))
-        .when(!isTab && workingSpaces.has(g.spaceId), (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+        .when(!isTab && headingCounts.get(g.spaceId)?.blocked, (el) => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(t.blocked).child(`!${headingCounts.get(g.spaceId).blocked}`)))
+        .when(!isTab && headingCounts.get(g.spaceId)?.done, (el) => el.child(h_flex().gap(2).flex_none().items_center().text_size(10.5).text_color(t.done).child(div().size(6).rounded(3).bg(t.done)).child(String(headingCounts.get(g.spaceId).done))))
+        .when(!isTab && headingCounts.get(g.spaceId)?.working, (el) => el.child(h_flex().gap(2).flex_none().items_center().text_size(10.5).text_color(t.working).child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)).child(String(headingCounts.get(g.spaceId).working))))
         .child(div().flex_1())
         .when(canFold, (el) => el.child(div()
           .id(`fold-${g.id}`)

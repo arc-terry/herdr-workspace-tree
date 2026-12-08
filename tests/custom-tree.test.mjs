@@ -27,7 +27,7 @@ const host = {
     { address: 'remote/t4', state: 'live', cwd: '/launch', foreground: { cwd: state.remoteCwd }, program: { agent: false, name: 'zsh' } },
   ],
   panes: () => [{ terminal: 't1', tab: 'a', cwd: '/work/project' }, { terminal: 't3', tab: 'a', cwd: state.shellCwd }],
-  shared: () => state.shared, focused: () => null, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => null, theme: () => ({ selected: 'selected' }),
+  shared: () => state.shared, focused: () => null, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => null, theme: () => ({ selected: 'selected', working: 'working' }),
   setAgentOrder() {}, run(...args) { state.runs.push(args); }, setShared() {}, openOverlay() {}, closeOverlay() {}, window() {},
 };
 function element(source) {
@@ -66,7 +66,8 @@ function find(node, rowId) {
   return node.items.map(child => find(child, rowId)).find(Boolean);
 }
 const text = (node) => typeof node === 'string' ? [node] : node?.items?.flatMap(text) ?? [];
-const hasSpinner = (node) => Boolean(node && typeof node === 'object' && (node.source === 'mods/workspace-chrome/spinner.svg' || node.items.some(hasSpinner)));
+const spinner = (node) => node && typeof node === 'object' && (node.source === 'mods/workspace-chrome/spinner.svg' ? node : node.items.map(spinner).find(Boolean));
+const hasSpinner = (node) => Boolean(spinner(node));
 const render = () => view.render();
 const ids = () => list(render()).items.map(el => el.rowId);
 const click = (node) => {
@@ -162,30 +163,34 @@ state.spaces = [
   { id: 's', name: 'project', active: true, status: 'blocked', tabs: [{ id: 'a', name: 'Build', active: true }] },
   { id: 'remote/s', name: 'remote project', status: 'blocked', tabs: [{ id: 'remote/a', name: 'Build' }] },
 ];
-state.agentRecords = [{ address: 't1', space: 's', tab: 'a', status: 'working', program: { agent: true, name: 'Pi' } }];
-state.terminalRecords = [
-  { address: 't1', state: 'live', program: { agent: true, name: 'Pi' } },
-  { address: 't2', state: 'live', status: 'idle', parent: 't1', program: { agent: true, name: 'Pi' } },
-];
-view.folded.clear();
-assert(hasSpinner(find(render(), 'sp-s')), 'a working root marks its Forest space heading');
-assert(!hasSpinner(find(render(), 'tab-a')), 'working presence is shown on the space heading, not its tab');
-state.agentRecords[0].status = 'blocked';
-state.terminalRecords[1].status = 'working';
-assert(hasSpinner(find(render(), 'sp-s')), 'a pane-less working child marks its blocked root agent space');
-state.terminalRecords[1].status = 'idle';
-assert(!hasSpinner(find(render(), 'sp-s')), 'a blocked aggregate without a working agent does not mark a space');
-state.agentRecords[0].status = 'working';
-view.folded.add('sp-s');
-assert(hasSpinner(find(render(), 'sp-s')), 'a folded space heading retains its working spinner');
-view.folded.delete('sp-s');
 state.agentRecords = [
   { address: 't1', space: 's', tab: 'a', status: 'blocked', program: { agent: true, name: 'Pi' } },
-  { address: 'remote/t5', space: 'remote/s', tab: 'remote/a', status: 'working', program: { agent: true, name: 'Pi' } },
+  { address: 't2', space: 's', tab: 'a', status: 'done', program: { agent: true, name: 'Pi' } },
+  { address: 't4', space: 's', tab: 'a', status: 'blocked', program: { agent: true, name: 'Pi' } },
+  { address: 't5', space: 's', tab: 'a', status: 'working', program: { agent: true, name: 'Pi' } },
+  { address: 't6', space: 's', tab: 'a', status: 'working', program: { agent: true, name: 'Pi' } },
+  { address: 'remote/t7', space: 'remote/s', tab: 'remote/a', status: 'working', program: { agent: true, name: 'Pi' } },
 ];
-state.terminalRecords.push({ address: 'remote/t5', state: 'live', program: { agent: true, name: 'Pi' } });
-assert(!hasSpinner(find(render(), 'sp-s')), 'a local blocked space stays unmarked');
-assert(hasSpinner(find(render(), 'sp-remote/s')), 'a working remote agent matches its remote space ID');
+state.terminalRecords = [
+  { address: 't1', state: 'live', program: { agent: true, name: 'Pi' } },
+  { address: 't2', state: 'live', status: 'done', parent: 't1', program: { agent: true, name: 'Pi' } },
+  { address: 't3', state: 'live', status: 'working', parent: 't1', program: { agent: true, name: 'Pi' } },
+  { address: 't8', state: 'live', status: 'done', parent: 't1', program: { agent: true, name: 'Pi' } },
+  { address: 't4', state: 'live', program: { agent: true, name: 'Pi' } },
+  { address: 't5', state: 'live', program: { agent: true, name: 'Pi' } },
+  { address: 't6', state: 'live', program: { agent: true, name: 'Pi' } },
+  { address: 'remote/t7', state: 'live', program: { agent: true, name: 'Pi' } },
+];
+const headingCounts = (id) => text(find(render(), id)).filter(value => /^![0-9]+$|^•[0-9]+$|^[0-9]+$/.test(value));
+view.folded.clear();
+assert.deepEqual(headingCounts('sp-s'), ['!2', '1', '3'], 'a mixed space shows blocked, unseen-done, and working counts in order');
+assert(hasSpinner(find(render(), 'sp-s')), 'the working count stays beside the Forest heading spinner');
+assert(spinner(find(render(), 'sp-s')).calls.some(([name, args]) => name === 'text_color' && args[0] === 'working'), 'the heading spinner keeps its working color');
+assert(!hasSpinner(find(render(), 'tab-a')), 'status counts are shown on the space heading, not its tab');
+assert.deepEqual(headingCounts('sp-remote/s'), ['1'], 'a working remote agent matches only its exact remote space ID');
+assert(hasSpinner(find(render(), 'sp-remote/s')), 'the remote working count has its own spinner');
+view.folded.add('sp-s');
+assert.deepEqual(headingCounts('sp-s'), ['!2', '1', '3'], 'a folded space heading retains all of its status counts');
 state.narrow = true;
 assert.equal(find(render(), 'sp-s'), undefined, 'compact Forest continues to omit space headings');
 console.log('PASS: Workspace tree navigates by host IDs and folds independently');
