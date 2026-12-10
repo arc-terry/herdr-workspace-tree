@@ -15,6 +15,12 @@ function find(node, id) {
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+const qualifiedId = (machine, id) => machine && id && !id.includes('/') ? `${machine}/${id}` : id;
+const forestMode = () => (shared('forest.mode') ?? localStorage.getItem('forest.mode')) === 'space' ? 'space' : 'machine';
+const setForestMode = mode => {
+  localStorage.setItem('forest.mode', mode);
+  setShared('forest.mode', mode);
+};
 
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
 function toggleSidebar() {
@@ -57,8 +63,7 @@ function customSections(spaces, roots, shells, panes, machine) {
   }
   for (const a of roots) add(a, 'members', a.tab, a.space);
   // Core labels are local to the shell's machine; pane and space snapshots are already qualified.
-  const labelId = id => machine && id && !id.includes('/') ? `${machine}/${id}` : id;
-  for (const s of shells) add(s, 'terminals', panes.get(s.address)?.tab ?? labelId(s.labels?.['herdr.tab']), labelId(s.labels?.['herdr.space']));
+  for (const s of shells) add(s, 'terminals', panes.get(s.address)?.tab ?? qualifiedId(machine, s.labels?.['herdr.tab']), qualifiedId(machine, s.labels?.['herdr.space']));
   return [...sections, ...(other.members.length || other.terminals.length ? [other] : [])];
 }
 
@@ -210,14 +215,22 @@ export default class Agents extends View {
     const activeSpace = spaceSnapshot.find(s => s.active);
     const machine = activeSpace?.machine ?? null;
     const machineName = machine ?? 'This computer';
+    const mode = forestMode();
     const popup = props();
     if (popup?.modeMenu) {
-      const detail = `Follows selected Space · ${activeSpace ? machineName : 'No Space selected'}`;
-      return v_flex().p(4).bg(t.popover).child(Button.new('mode-machine').track_focus(this.menuFocus)
+      const machineDetail = `Follows selected Space · ${activeSpace ? machineName : 'No Space selected'}`;
+      const spaceDetail = `Follows selected Space · ${activeSpace?.name ?? 'No Space selected'}`;
+      const choice = (id, value, label, detail) => Button.new(id).track_focus(this.menuFocus)
         .flex().flex_col().px(8).py(5).rounded(5).cursor_pointer().hover(s => s.bg(t.hover)).focus(s => s.bg(t.selected))
-        .accessibility_label(`Machine mode selected. ${detail}`).on_click(() => closeOverlay(popup.overlay))
-        .child(div().text_size(13).text_color(t.foreground).child('✓ Machine'))
-        .child(div().text_size(11).text_color(t.muted).truncate().tooltip(detail).child(detail)));
+        .accessibility_label(`${label} mode${mode === value ? ' selected' : ''}. ${detail}`).on_click(() => {
+          setForestMode(value);
+          closeOverlay(popup.overlay);
+        })
+        .child(div().text_size(13).text_color(t.foreground).child(`${mode === value ? '✓ ' : ''}${label}`))
+        .child(div().text_size(11).text_color(t.muted).truncate().tooltip(detail).child(detail));
+      return v_flex().p(4).bg(t.popover)
+        .child(choice('mode-machine', 'machine', 'Machine', machineDetail))
+        .child(choice('mode-space', 'space', 'Space', spaceDetail));
     }
     const collapsed = narrow();
     const layouts = machines();
@@ -225,7 +238,7 @@ export default class Agents extends View {
     let notice;
     if (!activeSpace) notice = layouts.some(m => m.layout === 'loading') ? 'Loading spaces…' : 'Select a Space';
     else if (availability !== 'ready') notice = availability === 'loading' ? `Loading ${machineName}…` : `${machineName} unavailable`;
-    const spaceList = notice ? [] : spaceSnapshot.filter(s => (s.machine ?? null) === machine);
+    const spaceList = notice ? [] : spaceSnapshot.filter(s => mode === 'space' ? s.id === activeSpace.id : (s.machine ?? null) === machine);
     const spaceIds = new Set(spaceList.map(s => s.id));
     const onMachine = ({ address }) => machine === null ? !address.includes('/') : address.startsWith(`${machine}/`);
 
@@ -239,7 +252,7 @@ export default class Agents extends View {
     this.migratePins(terminalSnapshot);
     let list = agentSnapshot.filter(a => spaceIds.has(a.space) && onMachine(a));
     const all = notice ? [] : terminalSnapshot.filter(onMachine);
-    const direct = notice ? [] : shells.filter(onMachine);
+    const direct = notice ? [] : shells.filter(onMachine).filter(s => mode !== 'space' || qualifiedId(machine, s.labels?.['herdr.space']) === activeSpace.id);
     const descendants = new Map(list.map((a) => [a.address, this.tree(all, a.address)]));
     const listedDescendants = new Set([...descendants.values()].flatMap((kids) => kids.map((kid) => kid.t.address).filter((address) => this.listed.has(address))));
     const headingCounts = new Map();
@@ -479,7 +492,7 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().min_w(0).truncate().text_size(11.5).font_medium().text_color(t.dim).child(activeSpace ? `Forest · ${machineName}` : 'Forest'))
+            .child(div().min_w(0).truncate().text_size(11.5).font_medium().text_color(t.dim).child(activeSpace ? `Forest · ${mode === 'space' ? activeSpace.name : machineName}` : 'Forest'))
             .child(Button.new('forest-mode').flex_none().px(4)
               .accessibility_label('Forest mode')
               .text_size(11)

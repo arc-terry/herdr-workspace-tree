@@ -12,7 +12,8 @@ const state = {
   windowsCwd: 'C:\\work\\feature one\\',
   machines: [{ name: null, layout: 'ready' }, { name: 'remote', layout: 'ready' }],
   narrow: false,
-  shared: 'priority',
+  shared: {},
+  storage: {},
   runs: [],
   agentRecords: null,
   terminalRecords: null,
@@ -30,8 +31,8 @@ const host = {
     { address: 'remote/t4', state: 'live', program: { agent: false, name: 'zsh' } },
   ],
   panes: () => [{ terminal: 't1', tab: 'a', cwd: '/work/project' }, { terminal: 't3', tab: 'a', cwd: state.shellCwd }],
-  shared: () => state.shared, focused: () => null, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => state.props, theme: () => ({ selected: 'selected', working: 'working' }),
-  setAgentOrder() {}, run(...args) { state.runs.push(args); }, setShared() {}, openOverlay(spec) { state.popup = spec; }, closeOverlay(id) { state.closed = id; }, window() {},
+  shared: key => state.shared[key], focused: () => null, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => state.props, theme: () => ({ selected: 'selected', working: 'working' }),
+  setAgentOrder() {}, run(...args) { state.runs.push(args); }, setShared(key, value) { state.shared[key] = value; }, openOverlay(spec) { state.popup = spec; }, closeOverlay(id) { state.closed = id; }, window() {},
 };
 function element(source) {
   const node = { source, items: [], calls: [], onClick: null };
@@ -57,7 +58,11 @@ registerHooks({ resolve(name, context, next) {
 const { default: Agents } = await import('../mods/customer-agents/main.js');
 const view = new Agents();
 Object.assign(view, { folded: new Set(), changed: {}, pendingPins: [], scroll });
-globalThis.localStorage = { setItem() {} };
+globalThis.localStorage = {
+  getItem(key) { return state.storage[key] ?? null; },
+  setItem(key, value) { state.storage[key] = String(value); },
+  removeItem(key) { delete state.storage[key]; },
+};
 function list(node) {
   if (!node || typeof node !== 'object') return;
   if (node.rowId === 'ag-list') return node;
@@ -215,6 +220,49 @@ render();
 state.spaces[0].active = false;
 state.spaces[1].active = true;
 assert(!ids().includes('sub-remote/t8'), 'returning to a machine preserves manual agent folds');
+
+view.folded.clear();
+state.runs.length = 0;
+click(find(render(), 'forest-mode'));
+state.props = { ...state.popup.props, overlay: 'space-popup' };
+assert.deepEqual(text(render()), [
+  '✓ Machine', 'Follows selected Space · remote',
+  'Space', 'Follows selected Space · remote project',
+], 'Machine remains the initial Forest mode alongside Space');
+click(find(render(), 'mode-space'));
+assert.equal(state.storage['forest.mode'], 'space', 'selecting Space persists the mode');
+assert.equal(state.shared['forest.mode'], 'space', 'selecting Space updates the open Forest');
+assert.equal(state.closed, 'space-popup');
+state.props = null;
+assert(text(render()).includes('Forest · remote project'), 'Space mode names the selected Space in the Forest heading');
+assert(!ids().includes('sp-s') && !ids().includes('sub-remote/t10'), 'Space mode excludes other Spaces and unassigned same-machine shells');
+assert(ids().includes('ag-remote/t7') && ids().includes('sub-remote/t8') && ids().includes('sub-remote/t9'), 'Space mode keeps its agents, descendants, and qualified labelled shell');
+assert.deepEqual(headingCounts('sp-remote/s'), ['!1', '1'], 'Space mode keeps the selected Space counts');
+state.narrow = true;
+assert.deepEqual(ids(), ['ag-remote/t7'], 'the compact rail keeps only agents from the selected Space');
+state.narrow = false;
+state.spaces[0].active = true;
+state.spaces[1].active = false;
+assert(text(render()).includes('Forest · project'), 'Space mode follows the newly selected native Space');
+assert(!ids().includes('sp-remote/s'), 'Space mode retains remote-ID isolation after selection changes');
+state.runs.length = 0;
+click(find(render(), 'tab-a'));
+assert.deepEqual(state.runs, [['tab.select', { id: 'a' }]], 'Space-mode tab headings keep native ID navigation');
+
+state.shared = {};
+state.storage['forest.mode'] = 'space';
+const restoredSpaceMode = new Agents();
+restoredSpaceMode.init(null, { timer: { every() {} } });
+assert(text(restoredSpaceMode.render()).includes('Forest · project'), 'Space mode survives a new view after restart');
+state.storage['forest.mode'] = 'invalid';
+const defaultMode = new Agents();
+defaultMode.init(null, { timer: { every() {} } });
+assert(text(defaultMode.render()).includes('Forest · This computer'), 'missing or invalid stored modes fall back to Machine');
+
+state.shared = { 'forest.mode': 'machine' };
+state.storage['forest.mode'] = 'machine';
+state.spaces[0].active = false;
+state.spaces[1].active = true;
 for (const [layout, message] of [['loading', 'Loading remote…'], ['unavailable', 'remote unavailable']]) {
   state.machines[1].layout = layout;
   assert.deepEqual(text(list(render())), [message], 'unready machines hide even stale host rows');
@@ -231,14 +279,14 @@ click(find(render(), 'forest-mode'));
 assert.equal(state.popup.kind, 'popup');
 assert.equal(state.popup.mod, 'customer-agents');
 state.props = { ...state.popup.props, overlay: 'test-popup' };
-assert.deepEqual(text(render()), ['✓ Machine', 'Follows selected Space · remote'], 'the menu offers just one mode, not a machine picker');
+assert.deepEqual(text(render()), ['✓ Machine', 'Follows selected Space · remote', 'Space', 'Follows selected Space · remote project'], 'the menu offers Machine and Space, not a machine picker');
 state.spaces[0].active = true;
 state.spaces[1].active = false;
-assert.deepEqual(text(render()), ['✓ Machine', 'Follows selected Space · This computer']);
+assert.deepEqual(text(render()), ['✓ Machine', 'Follows selected Space · This computer', 'Space', 'Follows selected Space · project']);
 click(find(render(), 'mode-machine'));
 assert.equal(state.closed, 'test-popup');
 assert.deepEqual(state.runs, [], 'choosing the active mode does not navigate or create a space');
 state.props = null;
 state.narrow = true;
 assert.equal(find(render(), 'forest-mode'), undefined, 'no menu control in the compact rail');
-console.log('PASS: Forest follows the selected machine and preserves scoped navigation and counts');
+console.log('PASS: Forest preserves machine and Space scoped navigation and counts');
