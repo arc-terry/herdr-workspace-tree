@@ -4,6 +4,8 @@ Navigate native Spaces plus the Forest tab/agent/shell tree from one sidebar. Ea
 
 ![Workspace tree with a project lead, nested reviewer, shell and floating Files browser in a demo project](preview.png)
 
+See the [v0.5.0 release notes](docs/releases/v0.5.0.md) for Machine mode, tested Herdr versions, and upgrade instructions.
+
 ## Install
 
 With [Herdr Desktop](https://herdr.dev/) installed, run these commands **from this checkout** in a POSIX shell:
