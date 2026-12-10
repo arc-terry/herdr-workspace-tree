@@ -1,8 +1,8 @@
 // Adapted from Herdr's Agents mod: a Workspace tree with nested agents, sibling shells and folder labels.
 
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, window, layout } from "herdr";
+import { v_flex, h_flex, Button, ScrollHandle } from "gpui-base";
+import { agents, terminals, panes, focused, spaces, machines, run, theme, props, openOverlay, closeOverlay, shared, setShared, window, layout } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -36,13 +36,13 @@ const kidStatus = (k, listed) => {
 };
 // A child agent belongs to its parent's row, not to a second tab or Pinned section.
 // The caller passes only root agents here; withKids renders their live descendants.
-function customSections(spaces, roots, shells, panes) {
+function customSections(spaces, roots, shells, panes, machine) {
   const group = (id, label, host = {}) => ({ id, label, ...host, members: [], terminals: [] });
   const sections = spaces.map(s => ({ ...group(`sp-${s.id}`, s.name, { spaceId: s.id }), tabs: s.tabs.map(tab =>
     group(`tab-${tab.id}`, tab.named || !/^\d+$/.test(tab.name) ? tab.name : `Tab ${tab.name}`, { spaceId: s.id, tabId: tab.id })) }));
   const bySpace = new Map(spaces.map((s, i) => [s.id, sections[i]]));
   const byTab = new Map(spaces.flatMap((s, i) => s.tabs.map((tab, j) => [tab.id, [sections[i], sections[i].tabs[j]]])));
-  const other = { ...group('other-terminals', 'Other terminals'), tabs: [] };
+  const other = { ...group(machine ? `other-terminals-${machine}` : 'other-terminals', 'Other terminals'), tabs: [] };
   function add(item, key, tabId, spaceId) {
     let [section, tab] = byTab.get(tabId) ?? [bySpace.get(spaceId) ?? other];
     if (!tab) {
@@ -56,7 +56,9 @@ function customSections(spaces, roots, shells, panes) {
     tab[key].push(item);
   }
   for (const a of roots) add(a, 'members', a.tab, a.space);
-  for (const s of shells) add(s, 'terminals', panes.get(s.address)?.tab ?? s.labels?.['herdr.tab'], s.labels?.['herdr.space']);
+  // Core labels are local to the shell's machine; pane and space snapshots are already qualified.
+  const labelId = id => machine && id && !id.includes('/') ? `${machine}/${id}` : id;
+  for (const s of shells) add(s, 'terminals', panes.get(s.address)?.tab ?? labelId(s.labels?.['herdr.tab']), labelId(s.labels?.['herdr.space']));
   return [...sections, ...(other.members.length || other.terminals.length ? [other] : [])];
 }
 
@@ -76,6 +78,11 @@ function icon(p, size, color) {
 
 export default class Agents extends View {
   init(_props, cx) {
+    if (props()?.modeMenu) {
+      this.menuFocus = cx.focus_handle();
+      this.menuFocus.focus();
+      return;
+    }
     this.folded = new Set();
     this.scroll = ScrollHandle.new();
     // Each agent's last state and when it changed (ms), kept across restarts.
@@ -199,10 +206,40 @@ export default class Agents extends View {
 
   render(cx) {
     const t = theme();
+    const spaceSnapshot = spaces();
+    const activeSpace = spaceSnapshot.find(s => s.active);
+    const machine = activeSpace?.machine ?? null;
+    const machineName = machine ?? 'This computer';
+    const popup = props();
+    if (popup?.modeMenu) {
+      const detail = `Follows selected Space · ${activeSpace ? machineName : 'No Space selected'}`;
+      return v_flex().p(4).bg(t.popover).child(Button.new('mode-machine').track_focus(this.menuFocus)
+        .flex().flex_col().px(8).py(5).rounded(5).cursor_pointer().hover(s => s.bg(t.hover)).focus(s => s.bg(t.selected))
+        .accessibility_label(`Machine mode selected. ${detail}`).on_click(() => closeOverlay(popup.overlay))
+        .child(div().text_size(13).text_color(t.foreground).child('✓ Machine'))
+        .child(div().text_size(11).text_color(t.muted).truncate().tooltip(detail).child(detail)));
+    }
     const collapsed = narrow();
-    let list = agents();
-    this.listed = new Map(list.map((a) => [a.address, a.status]));
-    const all = terminals();
+    const layouts = machines();
+    const availability = layouts.find(m => m.name === machine)?.layout;
+    let notice;
+    if (!activeSpace) notice = layouts.some(m => m.layout === 'loading') ? 'Loading spaces…' : 'Select a Space';
+    else if (availability !== 'ready') notice = availability === 'loading' ? `Loading ${machineName}…` : `${machineName} unavailable`;
+    const spaceList = notice ? [] : spaceSnapshot.filter(s => (s.machine ?? null) === machine);
+    const spaceIds = new Set(spaceList.map(s => s.id));
+    const onMachine = ({ address }) => machine === null ? !address.includes('/') : address.startsWith(`${machine}/`);
+
+    const agentSnapshot = agents();
+    const terminalSnapshot = terminals();
+    this.listed = new Map(agentSnapshot.map(a => [a.address, a.status]));
+    const shells = terminalSnapshot.filter(t => t.state === 'live' && !this.listed.has(t.address) && !t.program?.agent);
+    // Elapsed status and legacy pins track the host, not which machine is currently visible.
+    const now = Date.now();
+    this.track([...agentSnapshot, ...shells], now);
+    this.migratePins(terminalSnapshot);
+    let list = agentSnapshot.filter(a => spaceIds.has(a.space) && onMachine(a));
+    const all = notice ? [] : terminalSnapshot.filter(onMachine);
+    const direct = notice ? [] : shells.filter(onMachine);
     const descendants = new Map(list.map((a) => [a.address, this.tree(all, a.address)]));
     const listedDescendants = new Set([...descendants.values()].flatMap((kids) => kids.map((kid) => kid.t.address).filter((address) => this.listed.has(address))));
     const headingCounts = new Map();
@@ -220,11 +257,7 @@ export default class Agents extends View {
       countStatus(root.space, root.address, root.status);
       for (const kid of descendants.get(root.address) ?? []) countStatus(root.space, kid.t.address, kidStatus(kid.t, this.listed));
     }
-    this.migratePins(all);
     const shown = focused()?.terminal;
-    const now = Date.now();
-    const direct = all.filter((terminal) => terminal.state === "live" && !this.listed.has(terminal.address) && !terminal.program?.agent);
-    this.track([...list, ...direct], now);
     // Kept child agents have one nested row, while compact mode keeps every agent reachable.
     const nested = new Set(collapsed ? [] : listedDescendants);
     list = list.filter((a) => !nested.has(a.address));
@@ -232,7 +265,7 @@ export default class Agents extends View {
     list = [...pinned, ...list.filter((a) => !a.pinned)];
 
     const withKids = (a, i) => {
-      const subs = collapsed ? [] : this.tree(all, a.address);
+      const subs = collapsed ? [] : descendants.get(a.address);
       const r = row(a, i, subs);
       if (this.folded.has(a.address)) return [r];
       return [r, ...subs.map((s) => this.subRow(t, s, shown, false, true))];
@@ -266,7 +299,6 @@ export default class Agents extends View {
 
     // Read each host snapshot once; host reads copy the whole collection into JS.
     const paneList = panes();
-    const spaceList = spaces();
     const row = (a, i, subs = []) => {
       const pic = icon(a.program, 16, t.foreground);
       if (collapsed) {
@@ -342,10 +374,9 @@ export default class Agents extends View {
     const terminalPanes = new Map(paneList.map(p => [p.terminal, p]));
     this.cwdByAddress = new Map(all.map(t => [t.address, t.foreground?.cwd]));
     for (const pane of paneList) if (pane.terminal && pane.cwd) this.cwdByAddress.set(pane.terminal, pane.cwd);
-    const groups = customSections(spaceList, list, direct, terminalPanes);
-    const activeSpace = spaceList.find((space) => space.active);
+    const groups = customSections(spaceList, list, direct, terminalPanes, machine);
     const activeTab = activeSpace?.tabs.find((tab) => tab.active);
-    const activePath = activeSpace && `${activeSpace.id}\u0000${activeTab?.id ?? ""}`;
+    const activePath = !notice && `${activeSpace.id}\u0000${activeTab?.id ?? ""}`;
     if (activePath) {
       const initial = this.activePath === undefined;
       const changed = !initial && activePath !== this.activePath;
@@ -356,7 +387,7 @@ export default class Agents extends View {
         if (activeTab) this.folded.delete(`tab-${activeTab.id}`);
       }
       this.activePath = activePath;
-      this.spaceIds = new Set(spaceList.map(space => space.id));
+      this.spaceIds = spaceIds;
     } else {
       this.activePath = null;
       this.revealedPath = null;
@@ -423,7 +454,8 @@ export default class Agents extends View {
       before += items.length;
       return [heading, ...items];
     };
-    const rows = collapsed ? list.flatMap(withKids) : groups.flatMap(g => groupRows(g));
+    const rows = notice ? [div().px(6).py(4).text_size(11).text_color(t.dim).truncate().tooltip(notice).child(notice)]
+      : collapsed ? list.flatMap(withKids) : groups.flatMap(g => groupRows(g));
     if (activePath && (activePath !== this.revealedPath || activeAt !== this.revealedAt)) {
       this.revealedPath = activePath;
       this.revealedAt = activeAt;
@@ -447,15 +479,16 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Forest"))
-            .child(div()
-              .id("new-space")
+            .child(div().min_w(0).truncate().text_size(11.5).font_medium().text_color(t.dim).child(activeSpace ? `Forest · ${machineName}` : 'Forest'))
+            .child(Button.new('forest-mode').flex_none().px(4)
+              .accessibility_label('Forest mode')
               .text_size(11)
               .text_color(t.dim)
               .cursor_pointer()
               .hover((s) => s.text_color(t.foreground))
-              .on_click(() => run("space.new"))
-              .child("+ New space")),
+              .focus(s => s.bg(t.selected))
+              .on_click(() => openOverlay({ mod: 'customer-agents', kind: 'popup', width: 220, props: { modeMenu: true } }))
+              .child('Mode ▾')),
         ),
       )
       .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)

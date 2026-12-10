@@ -9,7 +9,8 @@ const state = {
     { id: 'empty', name: 'Empty space', tabs: [] },
   ],
   shellCwd: '/work/scripts',
-  remoteCwd: 'C:\\work\\feature one\\',
+  windowsCwd: 'C:\\work\\feature one\\',
+  machines: [{ name: null, layout: 'ready' }, { name: 'remote', layout: 'ready' }],
   narrow: false,
   shared: 'priority',
   runs: [],
@@ -19,16 +20,18 @@ const state = {
 const scroll = { items: [], scroll_to_item(index) { this.items.push(index); } };
 const host = {
   spaces: () => state.spaces,
+  machines: () => state.machines,
   agents: () => state.agentRecords ?? ['t1', 't2'].map(address => ({ address, space: 's', tab: 'a', pinned: address === 't2', program: { agent: true, name: 'Pi' } })),
   terminals: () => state.terminalRecords ?? [
     { address: 't1', state: 'live', program: { agent: true, name: 'Pi' } },
     { address: 't2', state: 'live', parent: 't1', foreground: { cwd: '/work/review' }, program: { agent: true, name: 'Pi' } },
     { address: 't3', state: 'live', status: 'idle', parent: 't1', foreground: { cwd: '/old' }, program: { agent: false, name: 'zsh' } },
-    { address: 'remote/t4', state: 'live', cwd: '/launch', foreground: { cwd: state.remoteCwd }, program: { agent: false, name: 'zsh' } },
+    { address: 't4', state: 'live', cwd: '/launch', foreground: { cwd: state.windowsCwd }, program: { agent: false, name: 'zsh' } },
+    { address: 'remote/t4', state: 'live', program: { agent: false, name: 'zsh' } },
   ],
   panes: () => [{ terminal: 't1', tab: 'a', cwd: '/work/project' }, { terminal: 't3', tab: 'a', cwd: state.shellCwd }],
-  shared: () => state.shared, focused: () => null, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => null, theme: () => ({ selected: 'selected', working: 'working' }),
-  setAgentOrder() {}, run(...args) { state.runs.push(args); }, setShared() {}, openOverlay() {}, closeOverlay() {}, window() {},
+  shared: () => state.shared, focused: () => null, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => state.props, theme: () => ({ selected: 'selected', working: 'working' }),
+  setAgentOrder() {}, run(...args) { state.runs.push(args); }, setShared() {}, openOverlay(spec) { state.popup = spec; }, closeOverlay(id) { state.closed = id; }, window() {},
 };
 function element(source) {
   const node = { source, items: [], calls: [], onClick: null };
@@ -45,8 +48,8 @@ function element(source) {
     };
   } });
 }
-globalThis.fixture = { ...host, View: class {}, div: element, image: element, svg: element, v_flex: element, h_flex: element, ScrollHandle: { new: () => scroll } };
-const exportsFor = { herdr: Object.keys(host), 'gpui-kit': ['View','div','image','svg'], 'gpui-base': ['v_flex','h_flex','ScrollHandle'] };
+globalThis.fixture = { ...host, View: class {}, div: element, image: element, svg: element, v_flex: element, h_flex: element, Button: { new: id => element().id(id) }, ScrollHandle: { new: () => scroll } };
+const exportsFor = { herdr: Object.keys(host), 'gpui-kit': ['View','div','image','svg'], 'gpui-base': ['v_flex','h_flex','Button','ScrollHandle'] };
 registerHooks({ resolve(name, context, next) {
   if (!(name in exportsFor)) return next(name, context);
   return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(`export const {${exportsFor[name]}} = globalThis.fixture;`) };
@@ -75,19 +78,19 @@ const click = (node) => {
   node.onClick?.(null, { stop_propagation() { event.stopped = true; }, notify() {} });
   return event;
 };
-assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sp-other', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-remote/t4']);
+assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sp-other', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-t4'], 'an unassigned remote shell never appears in the local Forest');
 assert(!view.folded.has('sp-s') && !view.folded.has('tab-a'), 'initial Forest shows the selected space and active tab');
 assert(view.folded.has('sp-other'), 'initial Forest collapses non-active spaces');
-assert.deepEqual(text(list(render())).filter(value => /^(?:t1|t2|t3|remote\/t4)$/.test(value)).sort(), ['remote/t4', 't1', 't2', 't3']);
-const rowLabels = () => ['ag-t1', 'sub-t2', 'sub-t3', 'sub-remote/t4'].map(id => text(find(render(), id))[0]);
+assert.deepEqual(text(list(render())).filter(value => /^t[1-4]$/.test(value)).sort(), ['t1', 't2', 't3', 't4']);
+const rowLabels = () => ['ag-t1', 'sub-t2', 'sub-t3', 'sub-t4'].map(id => text(find(render(), id))[0]);
 assert.deepEqual(rowLabels(), ['Pi · project', 'Pi · review', 'zsh · scripts', 'zsh · feature one']);
 assert(text(find(render(), 'sub-t3')).includes('<1m'), 'ordinary shell rows show the same first-minute elapsed suffix as agents');
 state.shellCwd = '/work/tests/';
 assert.deepEqual(rowLabels(), ['Pi · project', 'Pi · review', 'zsh · tests', 'zsh · feature one']);
 state.shellCwd = '/';
-state.remoteCwd = 'C:\\';
+state.windowsCwd = 'C:\\';
 assert.deepEqual(rowLabels().slice(2), ['zsh · /', 'zsh · C:\\']);
-state.remoteCwd = null;
+state.windowsCwd = null;
 assert.equal(rowLabels()[3], 'zsh');
 render();
 scroll.items.length = 0;
@@ -156,12 +159,11 @@ assert(view.folded.has('tab-a'));
 assert.deepEqual(state.runs, []);
 state.spaces = [];
 state.runs.length = 0;
-click(find(render(), 'new-space'));
-assert.deepEqual(state.runs, [['space.new']]);
+assert.deepEqual(text(list(render())), ['Select a Space'], 'no selected space must not imply this computer');
 
 state.spaces = [
   { id: 's', name: 'project', active: true, status: 'blocked', tabs: [{ id: 'a', name: 'Build', active: true }] },
-  { id: 'remote/s', name: 'remote project', status: 'blocked', tabs: [{ id: 'remote/a', name: 'Build' }] },
+  { id: 'remote/s', machine: 'remote', name: 'remote project', status: 'blocked', tabs: [{ id: 'remote/a', name: 'Build', active: true }] },
 ];
 state.agentRecords = [
   { address: 't1', space: 's', tab: 'a', status: 'blocked', program: { agent: true, name: 'Pi' } },
@@ -180,6 +182,10 @@ state.terminalRecords = [
   { address: 't5', state: 'live', program: { agent: true, name: 'Pi' } },
   { address: 't6', state: 'live', program: { agent: true, name: 'Pi' } },
   { address: 'remote/t7', state: 'live', program: { agent: true, name: 'Pi' } },
+  { address: 'remote/t8', state: 'live', status: 'error', parent: 'remote/t7', program: { agent: true } },
+  { address: 'remote/t9', state: 'live', labels: { 'herdr.tab': 'a', 'herdr.space': 's' }, program: { agent: false } },
+  { address: 'remote/t10', state: 'live', program: { agent: false } },
+  { address: 'remote2/t7', state: 'live', status: 'working', parent: 'remote/t7', program: { agent: true } },
 ];
 const headingCounts = (id) => text(find(render(), id)).filter(value => /^![0-9]+$|^•[0-9]+$|^[0-9]+$/.test(value));
 view.folded.clear();
@@ -187,10 +193,52 @@ assert.deepEqual(headingCounts('sp-s'), ['!2', '1', '3'], 'a mixed space shows b
 assert(hasSpinner(find(render(), 'sp-s')), 'the working count stays beside the Forest heading spinner');
 assert(spinner(find(render(), 'sp-s')).calls.some(([name, args]) => name === 'text_color' && args[0] === 'working'), 'the heading spinner keeps its working color');
 assert(!hasSpinner(find(render(), 'tab-a')), 'status counts are shown on the space heading, not its tab');
-assert.deepEqual(headingCounts('sp-remote/s'), ['1'], 'a working remote agent matches only its exact remote space ID');
-assert(hasSpinner(find(render(), 'sp-remote/s')), 'the remote working count has its own spinner');
+assert(!find(render(), 'sp-remote/s'), 'no heading or counts from another machine');
 view.folded.add('sp-s');
 assert.deepEqual(headingCounts('sp-s'), ['!2', '1', '3'], 'a folded space heading retains all of its status counts');
 state.narrow = true;
 assert.equal(find(render(), 'sp-s'), undefined, 'compact Forest continues to omit space headings');
-console.log('PASS: Workspace tree navigates by host IDs and folds independently');
+assert(!ids().includes('ag-remote/t7'), 'compact rail excludes remote agents while local is selected');
+state.spaces[0].active = false;
+state.spaces[1].active = true;
+assert.deepEqual(ids(), ['ag-remote/t7'], 'compact rail follows the selected machine');
+state.narrow = false;
+const remoteRows = ids();
+assert.deepEqual(headingCounts('sp-remote/s'), ['!1', '1'], 'only the remote root and its own live child contribute');
+assert.deepEqual(remoteRows.slice(0, 5), ['sp-remote/s', 'tab-remote/a', 'ag-remote/t7', 'sub-remote/t8', 'sub-remote/t9'], 'bare remote shell labels resolve within their own machine');
+assert(remoteRows.includes('sub-remote/t10'), 'a same-machine unassigned shell remains reachable');
+assert(!remoteRows.includes('sp-s') && !remoteRows.includes('sub-remote2/t7'));
+click(find(render(), 'fold-remote/t7'));
+state.spaces[1].active = false;
+state.spaces[0].active = true;
+render();
+state.spaces[0].active = false;
+state.spaces[1].active = true;
+assert(!ids().includes('sub-remote/t8'), 'returning to a machine preserves manual agent folds');
+for (const [layout, message] of [['loading', 'Loading remote…'], ['unavailable', 'remote unavailable']]) {
+  state.machines[1].layout = layout;
+  assert.deepEqual(text(list(render())), [message], 'unready machines hide even stale host rows');
+}
+state.machines[1].layout = 'ready';
+state.agentRecords = [];
+state.terminalRecords = [];
+assert.deepEqual(ids(), ['sp-remote/s', 'tab-remote/a'], 'a ready but empty machine retains its real space and tab');
+assert.equal(find(render(), 'new-space'), undefined);
+assert(text(render()).includes('Forest · remote'));
+assert(text(find(render(), 'forest-mode')).includes('Mode ▾'), 'Forest offers Mode in place of New space');
+state.runs.length = 0;
+click(find(render(), 'forest-mode'));
+assert.equal(state.popup.kind, 'popup');
+assert.equal(state.popup.mod, 'customer-agents');
+state.props = { ...state.popup.props, overlay: 'test-popup' };
+assert.deepEqual(text(render()), ['✓ Machine', 'Follows selected Space · remote'], 'the menu offers just one mode, not a machine picker');
+state.spaces[0].active = true;
+state.spaces[1].active = false;
+assert.deepEqual(text(render()), ['✓ Machine', 'Follows selected Space · This computer']);
+click(find(render(), 'mode-machine'));
+assert.equal(state.closed, 'test-popup');
+assert.deepEqual(state.runs, [], 'choosing the active mode does not navigate or create a space');
+state.props = null;
+state.narrow = true;
+assert.equal(find(render(), 'forest-mode'), undefined, 'no menu control in the compact rail');
+console.log('PASS: Forest follows the selected machine and preserves scoped navigation and counts');

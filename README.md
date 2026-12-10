@@ -18,7 +18,8 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 
 ## Use the workspace
 
-- Native **Spaces** sits above **Forest**. Selecting a different space expands that Forest space and its active tab, collapses other Forest spaces, and scrolls the path into view. Re-clicking the already active native space does not reset Forest.
+- Use **Spaces** to select or create a space. **Forest** shows only the selected space’s machine, including its other spaces. Open **Mode ▾** to see the checked **Machine** mode and the machine it follows. To change machines, select a space on another machine in Spaces.
+- Selecting a different space reveals its active tab and folds the other visible spaces. Re-clicking the active space does not reset Forest. If the selected machine is loading or unavailable, Forest shows that status instead of another machine’s terminals.
 - Forest headings select their space or tab by ID; their chevrons fold without navigating. Space headings show separate counts for blocked agents (`!`), unseen completions (dot), and working agents (spinner), even when folded. Idle agents are not counted; completion counts clear as Herdr marks those agents seen. Child agents nest under their parent; shells stay alongside root agents and show the same elapsed-status suffix. Select a terminal to focus its pane, or peek if it has no pane. The narrow rail shows agent addresses only.
 - **Files** toggles a movable, nonmodal browser of the focused terminal’s folder: click it once to open and again to close. Its dropped position is reused after restart; drag its header to move it or click **×** to close it. Its size stays fixed until the separate native resize capability is available. **Changes**, when enabled, opens the right-hand Git panel.
 
