@@ -4,7 +4,7 @@ Navigate native Spaces plus the Forest tab/agent/shell tree from one sidebar. Ea
 
 ![Workspace tree with a project lead, nested reviewer, shell and floating Files browser in a demo project](preview.png)
 
-See the [v0.5.0 release notes](docs/releases/v0.5.0.md) for Machine mode, tested Herdr versions, and upgrade instructions.
+See the [v0.6.0 release notes](docs/releases/v0.6.0.md) for Space mode, tested Herdr versions, and upgrade instructions.
 
 ## Install
 
@@ -20,7 +20,7 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 
 ## Use the workspace
 
-- Use **Spaces** to select or create a space. **Forest** shows only the selected space’s machine, including its other spaces. Open **Mode ▾** to see the checked **Machine** mode and the machine it follows. To change machines, select a space on another machine in Spaces.
+- Use **Spaces** to select or create a space. In Forest’s **Mode ▾** menu, **Machine** (the default) shows all spaces on the selected space’s machine and names that machine in the heading. **Space** shows only the selected space, names it in the heading, and hides unassigned shells. Forest follows native Spaces in both modes and remembers the mode across restarts.
 - Selecting a different space reveals its active tab and folds the other visible spaces. Re-clicking the active space does not reset Forest. If the selected machine is loading or unavailable, Forest shows that status instead of another machine’s terminals.
 - Forest headings select their space or tab by ID; their chevrons fold without navigating. Space headings show separate counts for blocked agents (`!`), unseen completions (dot), and working agents (spinner), even when folded. Idle agents are not counted; completion counts clear as Herdr marks those agents seen. Child agents nest under their parent; shells stay alongside root agents and show the same elapsed-status suffix. Select a terminal to focus its pane, or peek if it has no pane. The narrow rail shows agent addresses only.
 - **Files** toggles a movable, nonmodal browser of the focused terminal’s folder: click it once to open and again to close. Its dropped position is reused after restart; drag its header to move it or click **×** to close it. Its size stays fixed until the separate native resize capability is available. **Changes**, when enabled, opens the right-hand Git panel.
