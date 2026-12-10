@@ -220,14 +220,17 @@ export default class Agents extends View {
     if (popup?.modeMenu) {
       const machineDetail = `Follows selected Space · ${activeSpace ? machineName : 'No Space selected'}`;
       const spaceDetail = `Follows selected Space · ${activeSpace?.name ?? 'No Space selected'}`;
-      const choice = (id, value, label, detail) => Button.new(id).track_focus(this.menuFocus)
-        .flex().flex_col().px(8).py(5).rounded(5).cursor_pointer().hover(s => s.bg(t.hover)).focus(s => s.bg(t.selected))
-        .accessibility_label(`${label} mode${mode === value ? ' selected' : ''}. ${detail}`).on_click(() => {
-          setForestMode(value);
-          closeOverlay(popup.overlay);
-        })
-        .child(div().text_size(13).text_color(t.foreground).child(`${mode === value ? '✓ ' : ''}${label}`))
-        .child(div().text_size(11).text_color(t.muted).truncate().tooltip(detail).child(detail));
+      const choice = (id, value, label, detail) => {
+        let button = Button.new(id);
+        if (mode === value) button = button.track_focus(this.menuFocus);
+        return button.flex().flex_col().px(8).py(5).rounded(5).cursor_pointer().hover(s => s.bg(t.hover)).focus(s => s.bg(t.selected))
+          .accessibility_label(`${label} mode${mode === value ? ' selected' : ''}. ${detail}`).on_click(() => {
+            setForestMode(value);
+            closeOverlay(popup.overlay);
+          })
+          .child(div().text_size(13).text_color(t.foreground).child(`${mode === value ? '✓ ' : ''}${label}`))
+          .child(div().text_size(11).text_color(t.muted).truncate().tooltip(detail).child(detail));
+      };
       return v_flex().p(4).bg(t.popover)
         .child(choice('mode-machine', 'machine', 'Machine', machineDetail))
         .child(choice('mode-space', 'space', 'Space', spaceDetail));

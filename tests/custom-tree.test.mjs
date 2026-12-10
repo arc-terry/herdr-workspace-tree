@@ -229,6 +229,14 @@ assert.deepEqual(text(render()), [
   '✓ Machine', 'Follows selected Space · remote',
   'Space', 'Follows selected Space · remote project',
 ], 'Machine remains the initial Forest mode alongside Space');
+const popupFocus = { calls: 0, focus() { this.calls++; } };
+const modePopup = new Agents();
+modePopup.init(null, { focus_handle: () => popupFocus });
+const popupMenu = modePopup.render();
+const trackedFocus = node => node.calls.find(([name]) => name === 'track_focus')?.[1][0];
+assert.equal(popupFocus.calls, 1, 'the Mode popup initializes focus');
+assert.equal(trackedFocus(find(popupMenu, 'mode-machine')), popupFocus, 'the checked mode receives popup focus');
+assert.equal(trackedFocus(find(popupMenu, 'mode-space')), undefined, 'the unchecked mode keeps its keyed focus');
 click(find(render(), 'mode-space'));
 assert.equal(state.storage['forest.mode'], 'space', 'selecting Space persists the mode');
 assert.equal(state.shared['forest.mode'], 'space', 'selecting Space updates the open Forest');
