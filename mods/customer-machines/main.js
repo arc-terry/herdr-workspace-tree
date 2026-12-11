@@ -56,7 +56,11 @@ export default class Machines extends View {
         .child(div().flex_1().min_w(0).truncate().text_color((active?.machine ?? null) === name ? t.foreground : t.muted).child(label))
         .child(div().flex_none().text_size(10.5).text_color(t.dim).child(state));
       if ((active?.machine ?? null) === name) item = item.bg(t.selected);
-      if (target) item = item.cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => run("space.select", { id: target.id }));
+      if (target) item = item.cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => {
+        remembered[keyFor(name)] = target.id;
+        localStorage.setItem("machines.last-space", JSON.stringify(remembered));
+        run("space.select", { id: target.id });
+      });
       return item;
     };
 

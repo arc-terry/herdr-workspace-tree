@@ -72,6 +72,7 @@ assert.equal(find(render(), 'machine-empty').onClick, null, 'ready rows without 
 state.runs.length = 0;
 click(find(render(), 'machine-remote'));
 assert.deepEqual(state.runs, [['space.select', { id: 'remote-a' }]], 'a ready machine falls back to its first current Space');
+assert.equal(JSON.parse(state.storage['machines.last-space']).remote, 'remote-a', 'a fallback selection is remembered before the host publishes its new active Space');
 
 state.spaces = state.spaces.map(space => ({ ...space, active: space.id === 'remote-b' }));
 render();
