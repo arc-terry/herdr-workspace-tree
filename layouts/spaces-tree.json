@@ -44,6 +44,17 @@
           "type": "column",
           "children": [
             {
+              "id": "machines",
+              "type": "block",
+              "size": {
+                "weight": 1
+              },
+              "min": 72,
+              "content": {
+                "mod": "customer-machines"
+              }
+            },
+            {
               "id": "spaces",
               "type": "block",
               "size": {

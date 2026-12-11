@@ -1,6 +1,6 @@
 # Maintaining Customer Workspace
 
-The repo root is the gallery entry; there is no separate export repo. Keep `Spaces Tree` and its four runtime mod IDs stable for existing installations. `package/inventory.sh` and `package/manifest.txt` must agree with the actual runtime dependencies. The installer is optional; the implementation lives in `layouts/` and `mods/`, not in `dist/`.
+The repo root is the gallery entry; there is no separate export repo. Keep `Spaces Tree` and its five runtime mod IDs stable for existing installations. `package/inventory.sh` and `package/manifest.txt` must agree with the actual runtime dependencies. The installer is optional; the implementation lives in `layouts/` and `mods/`, not in `dist/`.
 
 ## Verify from a clean checkout
 
@@ -49,7 +49,7 @@ Before `v1.0.0`, use PATCH for backward-compatible fixes or documentation change
 Tag only a clean, reviewed release commit after:
 
 1. the full automated suite above;
-2. a disposable-home package build, install, all four `herdr-app check` calls, and uninstall/preservation check;
+2. a disposable-home package build, install, all five `herdr-app check` calls, and uninstall/preservation check;
 3. a live smoke test in a disposable Herdr environment covering layout selection, Spaces/Forest navigation and folds, Files opening once/moving/closing, and Changes docking; and
 4. a release-note record of the exact `herdr-app --version`, `hc --version` when used, OS/architecture, and test date.
 

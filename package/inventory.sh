@@ -1,5 +1,5 @@
 # Customer-owned runtime dependencies; shipped Herdr mods stay in the host.
-customer_mods='customer-agents customer-tabs customer-files-window customer-files'
+customer_mods='customer-agents customer-machines customer-tabs customer-files-window customer-files'
 
 layout_files() {
   printf '%s\n' layouts/spaces-tree.json

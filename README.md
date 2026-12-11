@@ -1,6 +1,6 @@
 # Spaces Tree for Herdr
 
-Navigate native Spaces plus the Forest tab/agent/shell tree from one sidebar. Each terminal keeps its address, current folder, and elapsed status time when available. Open **Files** over the terminal to read a file without shrinking the pane. **Changes** stays docked.
+Navigate Machine, native Spaces, and the Forest tab/agent/shell tree from one sidebar. Each terminal keeps its address, current folder, and elapsed status time when available. Open **Files** over the terminal to read a file without shrinking the pane. **Changes** stays docked.
 
 ![Workspace tree with a project lead, nested reviewer, shell and floating Files browser in a demo project](preview.png)
 
@@ -20,6 +20,7 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 
 ## Use the workspace
 
+- **Machine** sits above Spaces and lists This computer plus every remote host, including loading and unavailable ones. A ready row selects its most recently active space, falling back to its first current space; rows without a selectable space stay disabled.
 - Use **Spaces** to select or create a space. In Forest’s **Mode ▾** menu, **Machine** (the default) shows all spaces on the selected space’s machine and names that machine in the heading. **Space** shows only the selected space, names it in the heading, and hides unassigned shells. Forest follows native Spaces in both modes and remembers the mode across restarts.
 - Selecting a different space reveals its active tab and folds the other visible spaces. Re-clicking the active space does not reset Forest. If the selected machine is loading or unavailable, Forest shows that status instead of another machine’s terminals.
 - Forest headings select their space or tab by ID; their chevrons fold without navigating. Space headings show separate counts for blocked agents (`!`), unseen completions (dot), and working agents (spinner), even when folded. Idle agents are not counted; completion counts clear as Herdr marks those agents seen. Child agents nest under their parent; shells stay alongside root agents and show the same elapsed-status suffix. Select a terminal to focus its pane, or peek if it has no pane. The narrow rail shows agent addresses only.

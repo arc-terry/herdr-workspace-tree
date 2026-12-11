@@ -14,7 +14,7 @@ Create a portable local distribution of the `spaces-tree` layout. It must instal
 `./scripts/package-layout.sh` creates `dist/customer-layout.tar.gz`. The archive contains:
 
 - `layouts/spaces-tree.json`
-- `mods/customer-agents/`, `mods/customer-tabs/`, `mods/customer-files-window/`, `mods/customer-files/` (`main.js` and `mod.json` for each)
+- `mods/customer-agents/`, `mods/customer-machines/`, `mods/customer-tabs/`, `mods/customer-files-window/`, `mods/customer-files/` (`main.js` and `mod.json` for each)
 - `install.sh`, `uninstall.sh`, `inventory.sh`, `manifest.txt`, and `README.md`
 - `LICENSE`, `NOTICE.md` and `HERDR-LICENSE.txt` (distribution documentation, not installed into the app home)
 
@@ -57,6 +57,6 @@ For an upgrade from the old agents-only package, first select `main`, run the ne
 
 ## Validation scope and limit
 
-Package round-trip tests use disposable temporary directories with fake `HOME` and `HERDR_APP_HOME`. They seed ordinary assets, settings, an unrelated mod, and links; install from the built archive; run `herdr-app check` against all four installed customer mods; then uninstall and compare the original tree's paths, bytes, and links. They also test collision refusal, edited-file preservation, extra-file preservation, and symlink refusal.
+Package round-trip tests use disposable temporary directories with fake `HOME` and `HERDR_APP_HOME`. They seed ordinary assets, settings, an unrelated mod, and links; install from the built archive; run `herdr-app check` against all five installed customer mods; then uninstall and compare the original tree's paths, bytes, and links. They also test collision refusal, edited-file preservation, extra-file preservation, and symlink refusal.
 
 Herdr can generate `layouts/.state/`, `view.json`, `shared.json`, `data/`, `installed.json`, `window.json`, and `windows.json` after a user selects or runs a layout. `herdr-app check` also generates `gpui-kit.d.ts` and `jsconfig.json` in a checked mod folder. The package neither installs nor removes those files, so app-generated state is outside this package's ownership and uninstall scope.

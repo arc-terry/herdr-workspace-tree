@@ -82,7 +82,7 @@ customer-layout/manifest.txt
 customer-layout/mods/
 customer-layout/uninstall.sh
 EOF
-mods='customer-agents customer-tabs customer-files-window customer-files'
+mods='customer-agents customer-machines customer-tabs customer-files-window customer-files'
 for mod in $mods; do
   printf 'customer-layout/mods/%s\n' "$mod/" "$mod/main.js" "$mod/mod.json" >> "$TMP/expected-archive"
 done
@@ -112,7 +112,7 @@ for mod in $mods; do
 done
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/uninstall.sh"
 snapshot "$roundtrip" > "$TMP/roundtrip.after"
-grep -Ev '^(dir ./mods/customer-(agents|tabs|files-window|files)$|file ./mods/customer-(agents|tabs|files-window|files)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
+grep -Ev '^(dir ./mods/customer-(agents|machines|tabs|files-window|files)$|file ./mods/customer-(agents|machines|tabs|files-window|files)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
 cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip changed original paths, bytes, or links outside Herdr-generated mod state"
 [ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
 

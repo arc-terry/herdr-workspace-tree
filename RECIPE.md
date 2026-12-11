@@ -6,9 +6,9 @@ A Herdr Desktop layout for switching between agents and shells without losing th
 
 ## What you see
 
-Start with a titlebar-free horizontal row on the theme’s canvas. On the left, a 268 px sidebar contains the 46 px workspace brand, a vertically divided native **Spaces** panel above a scrolling **Forest** tree, and the 69 px workspace footer. The panels begin at equal weight with 90 px minima, have separate scrollbars, and the divider resizes only their heights. On the right, stack a 42 px tab bar, the active tab’s panes, and a 28 px status bar. Frame terminals with an always-visible 30 px pane header, a rounded border and an accent focus outline. Use Herdr theme colors and the user’s fonts; no custom theme or keybindings are required.
+Start with a titlebar-free horizontal row on the theme’s canvas. On the left, a 268 px sidebar contains the 46 px workspace brand, a vertically divided **Machine** panel above native **Spaces** and a scrolling **Forest** tree, and the 69 px workspace footer. The panels begin at equal weight, with a 72 px Machine minimum and 90 px minima for Spaces and Forest; they have separate scrollbars, and the dividers resize only their heights. On the right, stack a 42 px tab bar, the active tab’s panes, and a 28 px status bar. Frame terminals with an always-visible 30 px pane header, a rounded border and an accent focus outline. Use Herdr theme colors and the user’s fonts; no custom theme or keybindings are required.
 
-Spaces is the shipped Herdr view: it presents machines, worktrees, drag reorder, and new-space controls. Forest follows the selected native Space. **Mode ▾** offers **Machine** (the default), which names the machine and shows all its spaces, and **Space**, which names and shows only the active space. Both show the visible spaces’ real tabs, even if empty. Selecting a mode saves it across restarts and closes the menu. In each tab show root agents, their live child agents, and sibling shells. For example, a lead and a shell can share a tab; folding the lead hides the reviewer below it, not the shell. Use the full terminal address (including a remote prefix) alongside `name · folder`; direct shells also show the elapsed suffix since Forest first observed their host status. Use the last component of that terminal’s live pane cwd, or its own foreground cwd if available. Omit the suffix rather than guessing from its parent or launch folder.
+Machine lists This computer and every remote host, including loading and unavailable ones. A ready row selects its most recently active Space, falling back to its first current Space; unavailable, loading, and empty rows do not navigate. Spaces is the shipped Herdr view: it presents machines, worktrees, drag reorder, and new-space controls. Forest follows the selected native Space. **Mode ▾** offers **Machine** (the default), which names the machine and shows all its spaces, and **Space**, which names and shows only the active space. Both show the visible spaces’ real tabs, even if empty. Selecting a mode saves it across restarts and closes the menu. In each tab show root agents, their live child agents, and sibling shells. For example, a lead and a shell can share a tab; folding the lead hides the reviewer below it, not the shell. Use the full terminal address (including a remote prefix) alongside `name · folder`; direct shells also show the elapsed suffix since Forest first observed their host status. Use the last component of that terminal’s live pane cwd, or its own foreground cwd if available. Omit the suffix rather than guessing from its parent or launch folder.
 
 ## How it behaves
 
@@ -20,10 +20,11 @@ Spaces is the shipped Herdr view: it presents machines, worktrees, drag reorder,
 
 ## Built from
 
-Use `layouts/spaces-tree.json` and these four sibling modules under `mods/`:
+Use `layouts/spaces-tree.json` and these five sibling modules under `mods/`:
 
 | Mod | Responsibility and host interfaces |
 |---|---|
+| `customer-machines` | Render local and remote `machines()` rows, retain each machine’s active `spaces()` ID in local storage, and use `run("space.select", { id })` only for a ready host with a current Space. |
 | `customer-agents` | Scope `spaces()`, `panes()`, `agents()` and `terminals()` by the selected machine or Space; persist the mode in local storage and use `machines()` for layout availability. Use `focused()` for selection, `run()` for navigation, pin, peek and sidebar sizing, local fold/status state, and `ScrollHandle` to reveal the active host path. |
 | `customer-tabs` | Draw the tabs and toolbar. Use keyed `openOverlay()` / `closeOverlay()` plus shared open state for Files, and layout show/select/hide commands for Changes. |
 | `customer-files-window` | Draw the Files header, reuse the shipped file icon, and close **×** with `closeOverlay(props().overlay)` while clearing the shared open state. |
@@ -37,7 +38,7 @@ Files reads outside the mod directory by design: it shows the focused terminal�
 
 ## Done when
 
-1. In a disposable Herdr home, the `Spaces Tree` layout loads with native Spaces above Forest and `herdr-app check` passes for all four customer mods.
+1. In a disposable Herdr home, the `Spaces Tree` layout loads with Machine above native Spaces above Forest and `herdr-app check` passes for all five customer mods.
 2. In Machine mode, select a different native Space: its Forest path expands, other Forest spaces collapse, and the path scrolls into view. Fold a parent: its child disappears, its sibling shell stays visible. A shell changing folder updates only its own folder suffix. Switch to Space mode using the keyboard, select different local and disposable remote Spaces, and confirm only the active Space is shown and named. Confirm the mode survives restart and unassigned same-machine shells are hidden only in Space mode.
 3. Click Files to open it and again to close it. Read a file, move the window, reopen it after restart to confirm its position returns, and confirm the terminal beneath kept its size. Changes still docks when enabled.
 4. Uninstall the archive in the disposable home: installed layout and unchanged mod sources disappear; pre-existing files and user edits survive.

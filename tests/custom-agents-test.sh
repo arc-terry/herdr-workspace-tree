@@ -38,10 +38,13 @@ with open(sys.argv[1]) as layout_file:
 sidebar_lists = find(layout, "sidebar-lists")
 assert sidebar_lists is not None
 children = sidebar_lists["children"]
-assert [child["id"] for child in children] == ["spaces", "agents"]
-assert children[0]["content"] == {"mod": "spaces"}
-assert children[1]["content"] == {"mod": "customer-agents"}
-for child in children:
+assert [child["id"] for child in children] == ["machines", "spaces", "agents"]
+assert children[0]["content"] == {"mod": "customer-machines"}
+assert children[0]["size"] == {"weight": 1}
+assert children[0]["min"] == 72
+assert children[1]["content"] == {"mod": "spaces"}
+assert children[2]["content"] == {"mod": "customer-agents"}
+for child in children[1:]:
     assert child["size"] == {"weight": 1}
     assert child["min"] == 90
 assert find(layout, "brand")["content"] == {"mod": "workspace-chrome"}
@@ -52,5 +55,6 @@ assert [child["id"] for child in panel_body["children"]] == ["changes"]
 assert panel_body["children"][0]["content"] == {"mod": "changes"}
 assert "customer-panel" not in set(values(layout))
 PY
+HERDR_APP_HOME="$TMP/home" herdr-app check "$TMP/home/mods/customer-machines"
 HERDR_APP_HOME="$TMP/home" herdr-app check "$TMP/home/mods/customer-agents"
-printf '%s\n' 'PASS: customer Agents layout and mod load'
+printf '%s\n' 'PASS: customer Machine/Agents layout and mod load'

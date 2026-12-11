@@ -1,6 +1,8 @@
 layouts/spaces-tree.json
 mods/customer-agents/main.js
 mods/customer-agents/mod.json
+mods/customer-machines/main.js
+mods/customer-machines/mod.json
 mods/customer-tabs/main.js
 mods/customer-tabs/mod.json
 mods/customer-files-window/main.js
