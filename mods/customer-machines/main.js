@@ -1,5 +1,5 @@
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, Button } from "gpui-base";
 import { machines, spaces, layout, run, theme } from "herdr";
 
 const LOCAL = "__local__";
@@ -44,8 +44,10 @@ export default class Machines extends View {
       const saved = remembered[keyFor(name)];
       const target = machine.layout === "ready" ? candidates.find(space => space.id === saved) ?? candidates[0] : null;
       const state = machine.layout === "loading" ? "Loading" : machine.layout === "ready" ? target ? "Ready" : "No spaces" : "Unavailable";
-      let item = h_flex()
-        .id(`machine-${name ?? "local"}`)
+      const rowId = name === null ? "machine-local" : `machine-remote-${name}`;
+      const selected = (active?.machine ?? null) === name;
+      let item = target ? Button.new(rowId).flex() : h_flex().id(rowId);
+      item = item
         .px(compact ? 6 : 12)
         .h(28)
         .rounded(7)
@@ -53,10 +55,10 @@ export default class Machines extends View {
         .gap(6)
         .text_size(12)
         .accessibility_label(`${label}, ${state}, ${target ? "selectable" : "not selectable"}`)
-        .child(div().flex_1().min_w(0).truncate().text_color((active?.machine ?? null) === name ? t.foreground : t.muted).child(label))
+        .child(div().flex_1().min_w(0).truncate().text_color(selected ? t.foreground : t.muted).child(label))
         .child(div().flex_none().text_size(10.5).text_color(t.dim).child(state));
-      if ((active?.machine ?? null) === name) item = item.bg(t.selected);
-      if (target) item = item.cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => {
+      if (selected) item = item.bg(t.selected);
+      if (target) item = item.cursor_pointer().hover(s => s.bg(t.hover)).focus(s => s.bg(selected ? t.selected : t.hover)).on_click(() => {
         remembered[keyFor(name)] = target.id;
         localStorage.setItem("machines.last-space", JSON.stringify(remembered));
         run("space.select", { id: target.id });
