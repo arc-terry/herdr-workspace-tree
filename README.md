@@ -4,7 +4,7 @@ Navigate Machine, native Spaces, and the Forest tab/agent/shell tree from one si
 
 ![Workspace tree with a project lead, nested reviewer, shell and floating Files browser in a demo project](preview.png)
 
-See the [v0.6.0 release notes](docs/releases/v0.6.0.md) for Space mode, tested Herdr versions, and upgrade instructions.
+See the [v0.7.0 release notes](docs/releases/v0.7.0.md) for the Machine panel, tested Herdr versions, and upgrade instructions.
 
 ## Install
 
