@@ -15,6 +15,7 @@ const state = {
   shared: {},
   storage: {},
   runs: [],
+  focused: null,
   agentRecords: null,
   terminalRecords: null,
 };
@@ -31,11 +32,11 @@ const host = {
     { address: 'remote/t4', state: 'live', program: { agent: false, name: 'zsh' } },
   ],
   panes: () => [{ terminal: 't1', tab: 'a', cwd: '/work/project' }, { terminal: 't3', tab: 'a', cwd: state.shellCwd }],
-  shared: key => state.shared[key], focused: () => null, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => state.props, theme: () => ({ selected: 'selected', working: 'working' }),
+  shared: key => state.shared[key], focused: () => state.focused, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => state.props, theme: () => ({ selected: 'selected', working: 'working', accent: 'accent' }),
   setAgentOrder() {}, run(...args) { state.runs.push(args); }, setShared(key, value) { state.shared[key] = value; }, openOverlay(spec) { state.popup = spec; }, closeOverlay(id) { state.closed = id; }, window() {},
 };
 function element(source) {
-  const node = { source, items: [], calls: [], onClick: null };
+  const node = { source, items: [], calls: [], onClick: null, onSizeChange: null };
   return new Proxy(node, { get(target, key, el) {
     if (key in target) return target[key];
     return (...args) => {
@@ -44,6 +45,7 @@ function element(source) {
       if (key === 'child') node.items.push(args[0]);
       if (key === 'children') node.items.push(...args[0]);
       if (key === 'on_click') node.onClick = args[0];
+      if (key === 'on_size_change') node.onSizeChange = args[0];
       if (key === 'when' && args[0]) args[1](el);
       return el;
     };
@@ -76,6 +78,16 @@ function find(node, rowId) {
 const text = (node) => typeof node === 'string' ? [node] : node?.items?.flatMap(text) ?? [];
 const spinner = (node) => node && typeof node === 'object' && (node.source === 'mods/workspace-chrome/spinner.svg' ? node : node.items.map(spinner).find(Boolean));
 const hasSpinner = (node) => Boolean(spinner(node));
+const styledText = (node, value) => {
+  if (!node || typeof node !== 'object') return;
+  if (node.items.includes(value)) return node;
+  return node.items.map(child => styledText(child, value)).find(Boolean);
+};
+const assertAccentAddress = (node, address) => {
+  const label = styledText(node, address);
+  assert(label?.calls.some(([name]) => name === 'font_bold'), `${address} is bold`);
+  assert(label.calls.some(([name, args]) => name === 'text_color' && args[0] === 'accent'), `${address} uses the theme accent`);
+};
 const render = () => view.render();
 const ids = () => list(render()).items.map(el => el.rowId);
 const click = (node) => {
@@ -86,7 +98,75 @@ const click = (node) => {
 assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sp-other', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-t4'], 'an unassigned remote shell never appears in the local Forest');
 assert(!view.folded.has('sp-s') && !view.folded.has('tab-a'), 'initial Forest shows the selected space and active tab');
 assert(view.folded.has('sp-other'), 'initial Forest collapses non-active spaces');
+scroll.items.length = 0;
+state.focused = { terminal: 't3' };
+render();
+assert.deepEqual(scroll.items, [4], 'focus reveals the exact direct-terminal row');
+scroll.items.length = 0;
+state.focused = { terminal: 't2' };
+render();
+assert.deepEqual(scroll.items, [3], 'focus distinguishes terminals in the same tab');
+scroll.items.length = 0;
+const focusedList = list(render());
+focusedList.onSizeChange?.(null, { notify() {} });
+assert.deepEqual(scroll.items, [3], 'resize replays the focused row rather than the active heading');
+scroll.items.length = 0;
+render();
+assert.deepEqual(scroll.items, [], 'passive repeated render does not scroll');
+state.focused = null;
+render();
+state.focused = { terminal: 't2' };
+render();
+assert.deepEqual(scroll.items, [3], 'focus leave and return re-reveals the terminal');
+view.folded.add('t1');
+state.focused = { terminal: 't3' };
+click(find(render(), 'fold-tab-a'));
+scroll.items.length = 0;
+state.focused = { terminal: 't2' };
+render();
+assert(!view.folded.has('tab-a'), 'focus opens the containing tab');
+assert(!view.folded.has('t1'), 'focus opens a folded parent-agent row');
+assert.deepEqual(scroll.items, [3], 'focused child remains at its exact row after unfolding');
+click(find(render(), 'fold-t1'));
+scroll.items.length = 0;
+const foldedList = list(render());
+assert(!foldedList.items.some(row => row.rowId === 'sub-t2'), 'manual fold hides the focused child');
+foldedList.onSizeChange(null, { notify() {} });
+assert.deepEqual(scroll.items, [], 'resize does not scroll to an unrelated row when the focused child is folded');
+assert(!find(render(), 'sub-t2'), 'passive renders respect the manual fold');
+click(find(render(), 'fold-t1'));
+state.focused = null;
+state.shared['forest.mode'] = 'space';
+state.storage['forest.mode'] = 'space';
+state.focused = { terminal: 't4' };
+scroll.items.length = 0;
+render();
+assert.deepEqual(scroll.items, [], 'a focused row hidden by Space mode does not scroll another row');
+state.shared['forest.mode'] = 'machine';
+state.storage['forest.mode'] = 'machine';
+render();
+assert.deepEqual(scroll.items, [10], 'a hidden focused row scrolls when it becomes visible again');
+state.shared['forest.mode'] = 'space';
+render();
+scroll.items.length = 0;
+state.shared['forest.mode'] = 'machine';
+render();
+assert.deepEqual(scroll.items, [10], 'returning to Machine mode reveals the same focused terminal again');
+state.narrow = true;
+scroll.items.length = 0;
+state.focused = { terminal: 't1' };
+render();
+assert.deepEqual(scroll.items, [1], 'compact rail scrolls only to a matching focused row');
+state.focused = { terminal: 't4' };
+scroll.items.length = 0;
+render();
+assert.deepEqual(scroll.items, [], 'compact rail does not scroll for a non-rendered shell row');
+state.narrow = false;
+state.focused = null;
 assert.deepEqual(text(list(render())).filter(value => /^t[1-4]$/.test(value)).sort(), ['t1', 't2', 't3', 't4']);
+assertAccentAddress(find(render(), 'ag-t1'), 't1');
+assertAccentAddress(find(render(), 'sub-t2'), 't2');
+assertAccentAddress(find(render(), 'sub-t4'), 't4');
 const rowLabels = () => ['ag-t1', 'sub-t2', 'sub-t3', 'sub-t4'].map(id => text(find(render(), id))[0]);
 assert.deepEqual(rowLabels(), ['Pi · project', 'Pi · review', 'zsh · scripts', 'zsh · feature one']);
 assert(text(find(render(), 'sub-t3')).includes('<1m'), 'ordinary shell rows show the same first-minute elapsed suffix as agents');
@@ -135,6 +215,7 @@ assert(!view.folded.has('sp-s') && !view.folded.has('tab-a'), 'a reappearing act
 assert.deepEqual(scroll.items, [1], 'Forest defers the active-tab reveal until its space returns');
 state.narrow = true;
 assert.deepEqual(text(find(render(), 'ag-t1')), ['t1']);
+assertAccentAddress(find(render(), 'ag-t1'), 't1');
 state.narrow = false;
 click(find(render(), 'fold-t1'));
 assert(!ids().includes('sub-t2'));

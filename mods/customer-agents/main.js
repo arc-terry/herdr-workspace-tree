@@ -193,7 +193,7 @@ export default class Agents extends View {
         .when(l === "└" || l === "├", el => el.border_b(1.5).rounded_bl(6))))
       .when(Boolean(pic), el => el.child(div().mr(8).child(pic)))
       .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(this.terminalLabel(k.address, k.name || k.template || k.program?.name || k.address)))
-      .when(showAddress, el => el.child(div().mx(4).flex_none().text_size(10).text_color(t.dim).child(k.address)))
+      .when(showAddress, el => el.child(div().mx(4).flex_none().text_size(10).font_bold().text_color(t.accent).child(k.address)))
       .when(Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
       .child(this.status(t, { status: st }, compact));
   }
@@ -274,6 +274,7 @@ export default class Agents extends View {
       for (const kid of descendants.get(root.address) ?? []) countStatus(root.space, kid.t.address, kidStatus(kid.t, this.listed));
     }
     const shown = focused()?.terminal;
+    let focusedRow;
     // Kept child agents have one nested row, while compact mode keeps every agent reachable.
     const nested = new Set(collapsed ? [] : listedDescendants);
     list = list.filter((a) => !nested.has(a.address));
@@ -283,8 +284,13 @@ export default class Agents extends View {
     const withKids = (a, i) => {
       const subs = collapsed ? [] : descendants.get(a.address);
       const r = row(a, i, subs);
+      if (a.address === shown) focusedRow = r;
       if (this.folded.has(a.address)) return [r];
-      return [r, ...subs.map((s) => this.subRow(t, s, shown, false, true))];
+      return [r, ...subs.map(s => {
+        const child = this.subRow(t, s, shown, false, true);
+        if (s.t.address === shown) focusedRow = child;
+        return child;
+      })];
     };
 
     // The fold chevron; folded, the count too, colored by the most urgent one.
@@ -330,7 +336,7 @@ export default class Agents extends View {
           .when(a.focused, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("pane.focus", { pane: a.pane }))
-          .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(a.focused ? t.foreground : t.muted).child(a.address))
+          .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().font_bold().text_color(t.accent).child(a.address))
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
       const when = this.since(a);
@@ -380,7 +386,7 @@ export default class Agents extends View {
           })).child(pic)))
         .child(h_flex().flex_1().min_w(0).gap(5).items_center()
           .child(div().min_w(0).max_w(200).truncate().text_color(idle ? t.muted : t.foreground).child(name)))
-        .child(div().text_size(10).text_color(t.dim).child(a.address))
+        .child(div().text_size(10).font_bold().text_color(t.accent).child(a.address))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         .when(this.hovered === a.address, el => el.child(pin))
         .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
@@ -409,6 +415,23 @@ export default class Agents extends View {
       this.revealedPath = null;
       this.revealedAt = -1;
       this.spaceIds = new Set();
+    }
+
+    const focusScope = `${mode}\u0000${activePath || ''}`;
+    if (shown !== this.revealedFocus || focusScope !== this.focusScope) {
+      const revealFocused = g => {
+        if (g.tabs) {
+          if (!g.tabs.some(revealFocused)) return false;
+        } else {
+          const member = g.members.find(a => a.address === shown || descendants.get(a.address)?.some(s => s.t.address === shown));
+          if (!member && !g.terminals.some(item => item.address === shown)) return false;
+          if (member) this.folded.delete(member.address);
+        }
+        this.folded.delete(g.id);
+        return true;
+      };
+      this.revealedFocus = shown && !collapsed && groups.some(revealFocused) ? shown : null;
+      this.focusScope = focusScope;
     }
 
     // A real host heading selects; its chevron folds. Synthetic headings have no
@@ -457,7 +480,11 @@ export default class Agents extends View {
           })
           .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim))));
     };
-    const terminalRow = terminal => this.subRow(t, { t: terminal, lines: [] }, shown, false, true, terminalPanes.has(terminal.address), this.since(terminal), now);
+    const terminalRow = terminal => {
+      const item = this.subRow(t, { t: terminal, lines: [] }, shown, false, true, terminalPanes.has(terminal.address), this.since(terminal), now);
+      if (terminal.address === shown) focusedRow = item;
+      return item;
+    };
     let before = 0;
     let activeAt = -1;
     const groupRows = (g, isTab = false) => {
@@ -472,11 +499,16 @@ export default class Agents extends View {
     };
     const rows = notice ? [div().px(6).py(4).text_size(11).text_color(t.dim).truncate().tooltip(notice).child(notice)]
       : collapsed ? list.flatMap(withKids) : groups.flatMap(g => groupRows(g));
-    if (activePath && (activePath !== this.revealedPath || activeAt !== this.revealedAt)) {
+    const focusedAt = rows.indexOf(focusedRow);
+    const revealHeading = activePath && (activePath !== this.revealedPath || activeAt !== this.revealedAt);
+    if (revealHeading) {
       this.revealedPath = activePath;
       this.revealedAt = activeAt;
-      if (activeAt >= 0) this.scroll.scroll_to_item(activeAt);
+      if (activeAt >= 0 && focusedAt < 0) this.scroll.scroll_to_item(activeAt);
     }
+    this.revealTarget = focusedAt >= 0 ? focusedAt : shown ? -1 : this.revealedAt;
+    if (focusedAt >= 0 && (shown !== this.scrolledFocus || revealHeading)) this.scroll.scroll_to_item(focusedAt);
+    this.scrolledFocus = focusedAt >= 0 ? shown : null;
 
     return v_flex()
       .size_full()
@@ -508,7 +540,7 @@ export default class Agents extends View {
         ),
       )
       .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
-        .on_size_change((_size, cx) => { if (this.revealedAt >= 0) { this.scroll.scroll_to_item(this.revealedAt); cx.notify(); } }).children(rows))
+        .on_size_change((_size, cx) => { if (this.revealTarget >= 0) { this.scroll.scroll_to_item(this.revealTarget); cx.notify(); } }).children(rows))
       .when(collapsed, (el) =>
         el.child(
           h_flex()
