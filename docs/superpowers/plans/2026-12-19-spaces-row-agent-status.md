@@ -4,7 +4,7 @@
 
 **Goal:** Add grouped blocked, working, and idle agent counts to each wide Spaces-panel Space row without counting shells.
 
-**Architecture:** This is blocked on the owner choosing the integration path in the accompanying design. If the owner authorizes a customer replacement, add a package-owned `customer-spaces` mod, point the layout at it, and carry forward the shipped Spaces behavior while deriving per-Space counts from `agents()` plus live agent descendants from `terminals()`. Keep the shipped `spaces` module untouched.
+**Architecture:** The owner selected Native Herdr support. Keep the shipped `spaces` module and its layout reference untouched; provide the approved design to Herdr as the upstream feature request. This repository deliberately contains no replacement implementation.
 
 **Tech Stack:** Herdr JavaScript mod (QuickJS/gpui), Node 24 `assert` render fixture, shell package tests.
 
@@ -16,7 +16,7 @@
 - Count roots by exact `AgentInfo.space` and live agent descendants under their root; never count shells.
 - Render nonzero groups only, in blocked, working, idle order, with hover tooltips and no visible status words.
 - Keep the compact rail, native Space interactions, and live installation unchanged.
-- Do not implement until the owner approves this plan and explicitly chooses the integration path.
+- Do not add a repository implementation unless Herdr later provides a supported extension point or the owner explicitly revisits the Native Herdr decision.
 
 ## Review Focus
 
@@ -26,16 +26,13 @@
 - Remote roots and descendants count only under their exact remote Space ID; test in Task 2.
 - Shells, even with Space labels, never affect a Space-row count; test in Task 2.
 
-## Blocking decision
+## Selected integration path
 
-The current layout uses the host-owned `spaces` module. Repository policy (`RECIPE.md`, `docs/layout-package.md`, and `docs/spaces-forest-sidebar-assessment.md`) says shipped modules are read-only references and must not be copied or changed. The supported customer integration mechanism is a different custom module selected by `layouts/spaces-tree.json`.
+The owner selected **Native Herdr support**. Repository policy (`RECIPE.md`, `docs/layout-package.md`, and `docs/spaces-forest-sidebar-assessment.md`) says shipped modules are read-only references and must not be copied or changed. The upstream request should carry the approved UI and attribution rules from the spec.
 
-Before Task 2, the owner must choose one:
+No `customer-spaces` replacement, package change, test change, or layout change is authorized in this repository.
 
-- **Native Herdr support:** stop this repository plan; request a host-provided row extension or native implementation.
-- **Customer replacement:** explicitly authorize the maintained `customer-spaces` replacement described below.
-
-## File structure after customer-replacement authorization
+## Superseded customer-replacement scope
 
 - `mods/customer-spaces/main.js` — package-owned replacement for the Spaces view; preserves existing Space UI and renders attributed status groups.
 - `mods/customer-spaces/mod.json` — declares the replacement mod.
@@ -43,28 +40,20 @@ Before Task 2, the owner must choose one:
 - `tests/customer-spaces.test.mjs` — isolated render fixture for status attribution, markers, tooltips, and unaffected row interactions.
 - `package/inventory.sh`, `package/manifest.txt`, `package/README.md`, `tests/layout-package-test.sh`, `tests/custom-agents-test.sh`, `RECIPE.md`, and `docs/layout-package.md` — recognize exactly one additional customer-owned mod and no shipped-mod mutation.
 
-### Task 1: Confirm the integration path
+### Task 1: Submit the native feature request outside this repository
 
 **Files:**
 - Modify: none
 
 **Interfaces:**
-- Consumes: the two choices in the approved design.
-- Produces: either an upstream/native request with no repository implementation, or explicit authorization for the `customer-spaces` replacement.
+- Consumes: `docs/superpowers/specs/2026-12-19-spaces-row-agent-status-design.md`.
+- Produces: an upstream Herdr request for the approved Spaces-row UI and agent attribution semantics.
 
-- [ ] **Step 1: Obtain the owner's explicit choice**
+- [ ] **Step 1: Give the approved spec to the Herdr maintainers**
 
-Record whether this repository must wait for Native Herdr support or may maintain a replacement `customer-spaces` module.
+Expected: the request preserves the shipped `spaces` module and asks for either the native row behavior or a supported row-extension seam.
 
-- [ ] **Step 2: Stop on Native Herdr support**
-
-Expected: no production, package, or test files change in this repository.
-
-- [ ] **Step 3: Continue to Task 2 only after customer-replacement authorization**
-
-Expected: the owner has accepted the additional fork maintenance and package surface.
-
-### Task 2: Add and verify the customer-owned Spaces replacement
+### Superseded Task 2: Add and verify the customer-owned Spaces replacement
 
 **Files:**
 - Create: `mods/customer-spaces/main.js`
@@ -107,7 +96,7 @@ git add mods/customer-spaces layouts/spaces-tree.json tests/customer-spaces.test
 git commit -m "feat: show agent status on Spaces rows"
 ```
 
-### Task 3: Package the owned replacement and run regressions
+### Superseded Task 3: Package the owned replacement and run regressions
 
 **Files:**
 - Modify: `package/inventory.sh`
@@ -177,4 +166,4 @@ git commit -m "chore: package customer Spaces replacement"
 
 ## Execution handoff
 
-This plan is blocked pending the owner's explicit integration choice and plan approval. If the customer-replacement path is approved, use the execution method specified in the plan header and keep all work in `/Users/terryyu/project/herdr-workspace-tree-layout/.worktrees/feature-spaces-row-agent-status`.
+No repository implementation is approved or required. Keep the existing layout and package unchanged. If Herdr later supplies an extension point, create a fresh implementation plan from that interface; do not revive the superseded replacement tasks without explicit owner direction.

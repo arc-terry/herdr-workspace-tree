@@ -35,13 +35,8 @@ Count agent terminals only; never count shells.
 - Do not modify the shipped `spaces` mod or a live installation.
 - The status source must be per-agent attribution, not `SpaceInfo.status`, which is only an aggregate and cannot preserve mixed counts.
 
-## Integration decision required
+## Integration decision
 
-The current layout references the shipped `spaces` mod (`layouts/spaces-tree.json`), while this repository's packaging and recipe explicitly require shipped mods to remain references and not be copied or changed. Its documented customer-owned integration point is a new custom module referenced by the layout.
+The current layout references the shipped `spaces` mod (`layouts/spaces-tree.json`), while this repository's packaging and recipe explicitly require shipped mods to remain references and not be copied or changed. There is no supported extension seam that adds content to a shipped Space row.
 
-There is no supported extension seam that adds content to a shipped Space row. Therefore, implementation requires one owner choice:
-
-1. **Native Herdr support:** request this feature upstream and keep the layout's `"mod": "spaces"` reference unchanged. This repository has no implementation work until that host feature exists.
-2. **Explicit customer replacement:** authorize a new, package-owned `customer-spaces` module that replaces the layout reference and ports the shipped view's behavior. This is a maintained fork/replacement, not a patch to shipped files; it expands the package and regression surface.
-
-This design records the approved UI and attribution rules, but it does not authorize either integration path. The plan remains blocked until the owner selects one.
+**Decision: Native Herdr support.** Keep the layout's `"mod": "spaces"` reference unchanged and request this capability upstream. Do not add or package a `customer-spaces` replacement, and do not patch shipped files. This repository has no implementation work until Herdr provides the feature or an extension point.
