@@ -24,6 +24,7 @@ const state = {
     { address: 'kept-working', state: 'live', parent: 'root-blocked', program: { agent: true } },
     { address: 'root-done', state: 'live', program: { agent: true } },
     { address: 'child-working', state: 'live', parent: 'root-blocked', status: 'working', program: { agent: true } },
+    { address: 'grandchild-working', state: 'live', parent: 'child-working', status: 'working', program: { agent: true } },
     { address: 'child-done', state: 'live', parent: 'root-blocked', status: 'done', program: { agent: true } },
     { address: 'child-error', state: 'live', parent: 'root-blocked', status: 'error', program: { agent: true } },
     { address: 'labelled-shell', state: 'live', labels: { 'herdr.space': 'local' }, status: 'blocked', program: { agent: false } },
@@ -106,9 +107,9 @@ const spinnerCount = node => descendants(node).filter(item => item.source === 'm
 const tooltips = node => descendants(node).flatMap(item => item.calls.filter(([name]) => name === 'tooltip').map(([, args]) => args[0]));
 
 const local = row('local');
-assert.deepEqual(markerText(local), ['!2', '3', '1'], 'blocked, working, and idle badges retain the approved order');
+assert.deepEqual(markerText(local), ['!2', '4', '1'], 'blocked, working, and idle badges retain the approved order');
 assert.equal(spinnerCount(local), 1, 'the working badge uses the shared spinner');
-assert.deepEqual(tooltips(local).filter(value => /agents?$/.test(value)), ['2 blocked agents', '3 working agents', '1 idle agent'], 'every badge exposes its status and count');
+assert.deepEqual(tooltips(local).filter(value => /agents?$/.test(value)), ['2 blocked agents', '4 working agents', '1 idle agent'], 'every badge exposes its status and count');
 assert(!text(local).some(value => ['blocked', 'working', 'idle'].includes(value)), 'wide rows contain no visible status words');
 assert.deepEqual(markerText(row('quiet')), [], 'zero groups are omitted');
 assert.deepEqual(markerText(row('remote/project')), ['!1', '1'], 'remote IDs receive only their own attributed agents');
