@@ -37,6 +37,6 @@ Count agent terminals only; never count shells.
 
 ## Integration decision
 
-The current layout references the shipped `spaces` mod (`layouts/spaces-tree.json`), while this repository's packaging and recipe explicitly require shipped mods to remain references and not be copied or changed. There is no supported extension seam that adds content to a shipped Space row.
+**Decision: an explicit customer-owned replacement for this Spaces Tree layout only.** The current layout references the shipped `spaces` mod (`layouts/spaces-tree.json`), which has no row-extension seam. Add a package-owned `customer-spaces` module and point only this layout at it; do not edit the native `spaces` mod or affect other layouts.
 
-**Decision: Native Herdr support.** Keep the layout's `"mod": "spaces"` reference unchanged and request this capability upstream. Do not add or package a `customer-spaces` replacement, and do not patch shipped files. This repository has no implementation work until Herdr provides the feature or an extension point.
+This replacement inherits the shipped view's selection, reorder, remote-group, worktree, compact-rail, and git-refresh behavior. Preserve upstream copyright/license attribution in the copied source and distribution notices. This is a maintained fork: report a concrete host compatibility gap rather than silently dropping native behavior.

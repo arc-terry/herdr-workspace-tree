@@ -4,7 +4,7 @@
 
 **Goal:** Add grouped blocked, working, and idle agent counts to each wide Spaces-panel Space row without counting shells.
 
-**Architecture:** The owner selected Native Herdr support. Keep the shipped `spaces` module and its layout reference untouched; provide the approved design to Herdr as the upstream feature request. This repository deliberately contains no replacement implementation.
+**Architecture:** Add a package-owned `customer-spaces` replacement for this layout only, based on the shipped Spaces behavior. Point only `layouts/spaces-tree.json` to it; derive per-Space counts from `agents()` plus live agent descendants from `terminals()`, while retaining native selection, reorder, machine/worktree, git-refresh, and compact-rail behavior.
 
 **Tech Stack:** Herdr JavaScript mod (QuickJS/gpui), Node 24 `assert` render fixture, shell package tests.
 
@@ -16,23 +16,22 @@
 - Count roots by exact `AgentInfo.space` and live agent descendants under their root; never count shells.
 - Render nonzero groups only, in blocked, working, idle order, with hover tooltips and no visible status words.
 - Keep the compact rail, native Space interactions, and live installation unchanged.
-- Do not add a repository implementation unless Herdr later provides a supported extension point or the owner explicitly revisits the Native Herdr decision.
+- Replace `spaces` only in `layouts/spaces-tree.json`; do not edit the shipped mod or other layouts.
+- Preserve Herdr attribution/license terms for reused Spaces source in the replacement and distribution notices.
 
 ## Review Focus
 
-- Mixed blocked/working/idle agents in one Space retain all three groups in the fixed order; test in Task 2.
-- A pane-less `done` child becomes idle and a pane-less `error` child becomes blocked; test in Task 2.
-- A listed child appears and counts once, not once as a root and again as a descendant; test in Task 2.
-- Remote roots and descendants count only under their exact remote Space ID; test in Task 2.
-- Shells, even with Space labels, never affect a Space-row count; test in Task 2.
+- Mixed blocked/working/idle agents in one Space retain all three groups in the fixed order; test in Task 1.
+- A pane-less `done` child becomes idle and a pane-less `error` child becomes blocked; test in Task 1.
+- A listed child appears and counts once, not once as a root and again as a descendant; test in Task 1.
+- Remote roots and descendants count only under their exact remote Space ID; test in Task 1.
+- Shells, even with Space labels, never affect a Space-row count; test in Task 1.
 
 ## Selected integration path
 
-The owner selected **Native Herdr support**. Repository policy (`RECIPE.md`, `docs/layout-package.md`, and `docs/spaces-forest-sidebar-assessment.md`) says shipped modules are read-only references and must not be copied or changed. The upstream request should carry the approved UI and attribution rules from the spec.
+The owner explicitly authorized a maintained `customer-spaces` replacement. The shipped `spaces` module remains read-only; the replacement is owned, packaged, and selected only by the Spaces Tree layout. Preserve the source attribution and the existing `HERDR-LICENSE.txt`/`NOTICE.md` distribution obligations.
 
-No `customer-spaces` replacement, package change, test change, or layout change is authorized in this repository.
-
-## Superseded customer-replacement scope
+## File structure
 
 - `mods/customer-spaces/main.js` — package-owned replacement for the Spaces view; preserves existing Space UI and renders attributed status groups.
 - `mods/customer-spaces/mod.json` — declares the replacement mod.
@@ -40,20 +39,7 @@ No `customer-spaces` replacement, package change, test change, or layout change 
 - `tests/customer-spaces.test.mjs` — isolated render fixture for status attribution, markers, tooltips, and unaffected row interactions.
 - `package/inventory.sh`, `package/manifest.txt`, `package/README.md`, `tests/layout-package-test.sh`, `tests/custom-agents-test.sh`, `RECIPE.md`, and `docs/layout-package.md` — recognize exactly one additional customer-owned mod and no shipped-mod mutation.
 
-### Task 1: Submit the native feature request outside this repository
-
-**Files:**
-- Modify: none
-
-**Interfaces:**
-- Consumes: `docs/superpowers/specs/2026-12-19-spaces-row-agent-status-design.md`.
-- Produces: an upstream Herdr request for the approved Spaces-row UI and agent attribution semantics.
-
-- [ ] **Step 1: Give the approved spec to the Herdr maintainers**
-
-Expected: the request preserves the shipped `spaces` module and asks for either the native row behavior or a supported row-extension seam.
-
-### Superseded Task 2: Add and verify the customer-owned Spaces replacement
+### Task 1: Add and verify the customer-owned Spaces replacement
 
 **Files:**
 - Create: `mods/customer-spaces/main.js`
@@ -77,7 +63,7 @@ Expected: FAIL because `customer-spaces` does not exist.
 
 - [ ] **Step 3: Implement `customer-spaces`**
 
-Port the current shipped Spaces behavior into the new customer-owned module without changing shipped files. Derive counts from listed root agents and recursive live agent descendants, deduplicating address values and assigning each descendant to its included root's exact Space ID. Do not include non-agent terminals. Render the three approved groups after the wide row name, reusing `mods/workspace-chrome/spinner.svg` for working and existing theme colors; attach status/count tooltips.
+Port the current shipped Spaces behavior into the new customer-owned module without changing shipped files, retaining its upstream copyright/license attribution. Derive counts from listed root agents and recursive live agent descendants, deduplicating address values and assigning each descendant to its included root's exact Space ID. Do not include non-agent terminals. Render the three approved groups after the wide row name, reusing `mods/workspace-chrome/spinner.svg` for working and existing theme colors; attach status/count tooltips.
 
 - [ ] **Step 4: Point the Spaces block at the owned replacement**
 
@@ -96,7 +82,7 @@ git add mods/customer-spaces layouts/spaces-tree.json tests/customer-spaces.test
 git commit -m "feat: show agent status on Spaces rows"
 ```
 
-### Superseded Task 3: Package the owned replacement and run regressions
+### Task 2: Package the owned replacement and run regressions
 
 **Files:**
 - Modify: `package/inventory.sh`
@@ -106,6 +92,7 @@ git commit -m "feat: show agent status on Spaces rows"
 - Modify: `tests/custom-agents-test.sh`
 - Modify: `RECIPE.md`
 - Modify: `docs/layout-package.md`
+- Modify: `NOTICE.md`
 
 **Interfaces:**
 - Consumes: the new owned `customer-spaces` module from Task 2 and the existing package inventory interface.
@@ -123,7 +110,7 @@ Expected: FAIL because the owned replacement is absent from the inventory and ar
 
 - [ ] **Step 3: Add the replacement to the customer-owned package inventory and documentation**
 
-List exactly `customer-spaces` alongside the existing customer mods in the inventory, manifest, package test fixture, package README, recipe, and package guide. Update wording so it explicitly identifies `customer-spaces` as a maintained replacement while all other host modules remain references.
+List exactly `customer-spaces` alongside the existing customer mods in the inventory, manifest, package test fixture, package README, recipe, package guide, and `NOTICE.md`. Update wording so it explicitly identifies `customer-spaces` as a maintained replacement with the required Herdr attribution, while all other host modules remain references.
 
 - [ ] **Step 4: Run focused regressions**
 
@@ -158,12 +145,12 @@ git commit -m "chore: package customer Spaces replacement"
 
 ## Self-review
 
-- **Spec coverage:** Task 2 covers the approved marker order, zero omission, tooltips, root/descendant attribution, and shell exclusion. Task 3 keeps package ownership and no-live-install boundaries explicit.
-- **Step scan:** Each post-decision step has one test, implementation, verification, or commit action. Task 1 intentionally gates every implementation action on the owner's integration choice.
+- **Spec coverage:** Task 1 covers the approved marker order, zero omission, tooltips, root/descendant attribution, shell exclusion, and preserved row behavior. Task 2 keeps package ownership, attribution, upgrade, and no-live-install boundaries explicit.
+- **Step scan:** Each step has one test, implementation, verification, or commit action.
 - **Type consistency:** The plan uses the exact host collections already consumed by Forest (`agents()`, `terminals()`, `spaces()`) and one named replacement module, `customer-spaces`.
-- **Review Focus:** All five listed edge classes have an explicit Task 2 test assertion.
+- **Review Focus:** All five listed edge classes have an explicit Task 1 test assertion.
 - **Proportion:** The plan names only the necessary replacement, layout, test, and package surfaces; it does not redesign native Spaces behavior.
 
 ## Execution handoff
 
-No repository implementation is approved or required. Keep the existing layout and package unchanged. If Herdr later supplies an extension point, create a fresh implementation plan from that interface; do not revive the superseded replacement tasks without explicit owner direction.
+After Task 2, run the full suite, `herdr-app check` for every customer mod in a disposable app home, and an isolated preview using the feature worktree's `.herdr-dev` home. Do not install, select a real layout, merge, publish, or release.
