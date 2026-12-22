@@ -82,13 +82,14 @@ customer-layout/manifest.txt
 customer-layout/mods/
 customer-layout/uninstall.sh
 EOF
-mods='customer-agents customer-machines customer-tabs customer-files-window customer-files'
+mods='customer-agents customer-machines customer-spaces customer-tabs customer-files-window customer-files'
 for mod in $mods; do
   printf 'customer-layout/mods/%s\n' "$mod/" "$mod/main.js" "$mod/mod.json" >> "$TMP/expected-archive"
 done
 LC_ALL=C sort -o "$TMP/expected-archive" "$TMP/expected-archive"
 tar -tzf "$ARCHIVE" | LC_ALL=C sort > "$TMP/archive-contents"
 cmp -s "$TMP/expected-archive" "$TMP/archive-contents" || fail "archive includes unexpected runtime files"
+! grep -q '^customer-layout/mods/spaces/' "$TMP/archive-contents" || fail "archive bundled host-owned spaces mod"
 
 roundtrip="$TMP/roundtrip/app-home"
 fake_home="$TMP/roundtrip/fake-home"
@@ -112,20 +113,24 @@ for mod in $mods; do
 done
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/uninstall.sh"
 snapshot "$roundtrip" > "$TMP/roundtrip.after"
-grep -Ev '^(dir ./mods/customer-(agents|machines|tabs|files-window|files)$|file ./mods/customer-(agents|machines|tabs|files-window|files)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
+grep -Ev '^(dir ./mods/customer-(agents|machines|spaces|tabs|files-window|files)$|file ./mods/customer-(agents|machines|spaces|tabs|files-window|files)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
 cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip changed original paths, bytes, or links outside Herdr-generated mod state"
 [ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
 
 legacy="$TMP/legacy/app-home"
 seed_home "$legacy"
 package=$(extract_package "$TMP/legacy/extract")
+rm -rf "$package/mods/customer-spaces"
 mv "$package/layouts/spaces-tree.json" "$package/layouts/customer.json"
 python3 - "$package/inventory.sh" "$package/manifest.txt" <<'PY'
 import pathlib
 import sys
 
 for path in map(pathlib.Path, sys.argv[1:]):
-    path.write_text(path.read_text().replace("layouts/spaces-tree.json", "layouts/customer.json"))
+    text = path.read_text()
+    text = text.replace("customer-spaces ", "")
+    text = text.replace("mods/customer-spaces/main.js\nmods/customer-spaces/mod.json\n", "")
+    path.write_text(text.replace("layouts/spaces-tree.json", "layouts/customer.json"))
 PY
 HOME="$TMP/legacy/fake-home" HERDR_APP_HOME="$legacy" "$package/install.sh"
 awk -F "$tab" 'BEGIN { OFS = " " } { print $1, $2, $3 }' "$legacy/.herdr-customer-layout/files" > "$legacy/.herdr-customer-layout/files.legacy"
@@ -134,7 +139,12 @@ set -- $(cksum "$legacy/.herdr-customer-layout/files")
 printf '%s %s\n' "$1" "$2" > "$legacy/.herdr-customer-layout/files.cksum"
 HOME="$TMP/legacy/fake-home" HERDR_APP_HOME="$legacy" "$ROOT/package/uninstall.sh"
 [ ! -e "$legacy/layouts/customer.json" ] || fail "uninstall kept the legacy layout"
+[ ! -e "$legacy/mods/customer-agents" ] || fail "uninstall kept the previous customer mod"
 [ ! -e "$legacy/.herdr-customer-layout" ] && [ ! -L "$legacy/.herdr-customer-layout" ] || fail "legacy uninstall left installer metadata"
+package=$(extract_package "$TMP/legacy/current-extract")
+HOME="$TMP/legacy/fake-home" HERDR_APP_HOME="$legacy" "$package/install.sh"
+[ -f "$legacy/mods/customer-spaces/main.js" ] || fail "upgrade did not install customer Spaces replacement"
+HOME="$TMP/legacy/fake-home" HERDR_APP_HOME="$legacy" "$package/uninstall.sh"
 
 transient="$TMP/transient/app-home"
 seed_home "$transient"

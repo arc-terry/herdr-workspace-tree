@@ -25,6 +25,7 @@ safe_path() {
 
 PACKAGE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 . "$PACKAGE/inventory.sh"
+previous_customer_mods='customer-agents customer-machines customer-tabs customer-files-window customer-files'
 
 valid_dir() {
   case "$1" in
@@ -68,7 +69,7 @@ elif paths=$(awk 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {prin
 else
   fail 'invalid install record'
 fi
-[ "$paths" = "$(layout_files $customer_mods)" ] || [ "$paths" = "$(layout_files customer-agents)" ] || [ "$paths" = "$(legacy_layout_files $customer_mods)" ] || [ "$paths" = "$(legacy_layout_files customer-agents)" ] || [ "$paths" = "$(transient_layout_files $customer_mods)" ] || [ "$paths" = "$(transient_layout_files customer-agents)" ] || fail 'unexpected installed files; preserving files'
+[ "$paths" = "$(layout_files $customer_mods)" ] || [ "$paths" = "$(layout_files $previous_customer_mods)" ] || [ "$paths" = "$(layout_files customer-agents)" ] || [ "$paths" = "$(legacy_layout_files $customer_mods)" ] || [ "$paths" = "$(legacy_layout_files $previous_customer_mods)" ] || [ "$paths" = "$(legacy_layout_files customer-agents)" ] || [ "$paths" = "$(transient_layout_files $customer_mods)" ] || [ "$paths" = "$(transient_layout_files $previous_customer_mods)" ] || [ "$paths" = "$(transient_layout_files customer-agents)" ] || fail 'unexpected installed files; preserving files'
 while IFS="$record_ifs" read -r file expected_sum expected_size; do
   safe_path "$APP_HOME/$(dirname -- "$file")"
 done < "$RECORD/files"

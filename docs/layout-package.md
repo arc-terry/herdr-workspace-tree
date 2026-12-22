@@ -14,11 +14,11 @@ Create a portable local distribution of the `spaces-tree` layout. It must instal
 `./scripts/package-layout.sh` creates `dist/customer-layout.tar.gz`. The archive contains:
 
 - `layouts/spaces-tree.json`
-- `mods/customer-agents/`, `mods/customer-machines/`, `mods/customer-tabs/`, `mods/customer-files-window/`, `mods/customer-files/` (`main.js` and `mod.json` for each)
+- `mods/customer-agents/`, `mods/customer-machines/`, `mods/customer-spaces/`, `mods/customer-tabs/`, `mods/customer-files-window/`, `mods/customer-files/` (`main.js` and `mod.json` for each)
 - `install.sh`, `uninstall.sh`, `inventory.sh`, `manifest.txt`, and `README.md`
 - `LICENSE`, `NOTICE.md` and `HERDR-LICENSE.txt` (distribution documentation, not installed into the app home)
 
-The layout continues to reference Herdr-shipped `spaces`, `workspace-chrome`, `pane`, `changes`, and `workspace-status` and uses shipped icon assets; they are not copied, edited, or bundled. No settings, active-layout state, layout click state, or app-generated state is packaged.
+The layout packages `customer-spaces`, the maintained replacement adapted from Herdr's shipped `spaces` mod; `NOTICE.md` and `HERDR-LICENSE.txt` preserve its required attribution and license terms. The host's shipped `spaces`, `workspace-chrome`, `pane`, `changes`, and `workspace-status` modules, and shipped icon assets, remain references and are not copied, edited, or bundled. No settings, active-layout state, layout click state, or app-generated state is packaged.
 
 `install.sh` targets `$HERDR_APP_HOME` when set, otherwise `$HOME/.config/herdr-app`. It refuses an existing package installation, any destination collision, a symlinked target or parent, unsafe archive layout, or invalid package content before it creates directories or writes files. A successful install writes an owned checksum record under `.herdr-customer-layout/` in the selected app home.
 
@@ -53,10 +53,10 @@ Uninstall from the same target:
 HERDR_APP_HOME="$target" ./customer-layout/uninstall.sh
 ```
 
-For an upgrade from the old agents-only package, first select `main`, run the newly extracted `uninstall.sh` against the old install, then run `install.sh` against the same home. Resolve any preserved-file collisions manually. After installation, choose `Spaces Tree` in **Settings → Look → Layout** (not Theme). The package intentionally does not run `herdr-app`, `layout.switch`, or `sync-dev.sh`.
+For an upgrade from the old agents-only or five-mod package, first select `main`, run the newly extracted `uninstall.sh` against the old install, then run `install.sh` against the same home. Resolve any preserved-file collisions manually. After installation, choose `Spaces Tree` in **Settings → Look → Layout** (not Theme). The package intentionally does not run `herdr-app`, `layout.switch`, or `sync-dev.sh`.
 
 ## Validation scope and limit
 
-Package round-trip tests use disposable temporary directories with fake `HOME` and `HERDR_APP_HOME`. They seed ordinary assets, settings, an unrelated mod, and links; install from the built archive; run `herdr-app check` against all five installed customer mods; then uninstall and compare the original tree's paths, bytes, and links. They also test collision refusal, edited-file preservation, extra-file preservation, and symlink refusal.
+Package round-trip tests use disposable temporary directories with fake `HOME` and `HERDR_APP_HOME`. They seed ordinary assets, settings, an unrelated mod, and links; install from the built archive; run `herdr-app check` against all six installed customer mods; then uninstall and compare the original tree's paths, bytes, and links. They also prove the native `spaces` mod is absent, an old five-mod record uninstalls safely, and the new package installs `customer-spaces`; collision refusal, edited-file preservation, extra-file preservation, and symlink refusal remain covered.
 
 Herdr can generate `layouts/.state/`, `view.json`, `shared.json`, `data/`, `installed.json`, `window.json`, and `windows.json` after a user selects or runs a layout. `herdr-app check` also generates `gpui-kit.d.ts` and `jsconfig.json` in a checked mod folder. The package neither installs nor removes those files, so app-generated state is outside this package's ownership and uninstall scope.
