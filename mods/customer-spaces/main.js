@@ -28,8 +28,7 @@ function place(s, ps) {
 }
 const rowHeight = ({ tree }) => (tree ? 28 : 30);
 const RAIL_CELL = 32;
-// A space's name and its git tail never shrink below this, so a short one ("api")
-// stays readable instead of turning into an ellipsis next to a long branch.
+// On busy rows, let the git tail shrink before the Space name.
 const SIDE_MIN = 48;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
 const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
@@ -83,29 +82,33 @@ const childStatus = (child, listed) => {
   return child.status === "error" ? "blocked" : child.status === "done" ? "idle" : child.status;
 };
 
-// Listed children have their own AgentInfo but remain attributed to their root's Space.
+// All three panels attribute kept children before filtering by Space or machine.
 function agentCounts(agentSnapshot, terminalSnapshot) {
-  const listed = new Map(agentSnapshot.map(agent => [agent.address, agent.status]));
-  const children = terminalSnapshot.filter(terminal => terminal.state === "live" && terminal.program?.agent);
-  const below = (address, seen = new Set()) => children.filter(child => child.parent === address && !seen.has(child.address)).flatMap(child => [
-    child,
-    ...below(child.address, new Set([...seen, address])),
-  ]);
-  const descendants = new Map(agentSnapshot.map(agent => [agent.address, below(agent.address)]));
-  const listedDescendants = new Set([...descendants.values()].flatMap(items => items.map(item => item.address).filter(address => listed.has(address))));
+  const listed = new Map(agentSnapshot.map(a => [a.address, a.status]));
+  const owners = new Map(agentSnapshot.map(a => [a.address, a.space]));
+  const statuses = new Map(listed);
+  const parents = new Map();
+  const prefix = id => id.slice(0, id.indexOf('/') + 1);
+  for (const child of terminalSnapshot) {
+    if (child.state !== 'live' || !child.program?.agent || !child.parent || prefix(child.address) !== prefix(child.parent)) continue;
+    parents.set(child.address, child.parent);
+    statuses.set(child.address, childStatus(child, listed));
+  }
+  const owner = address => {
+    const parent = parents.get(address);
+    if (parent) {
+      parents.delete(address); // Resolve each edge once, even for cyclic snapshots.
+      owners.set(address, owner(parent) ?? owners.get(address));
+    }
+    return owners.get(address);
+  };
   const counts = new Map();
-  const counted = new Set();
-  const add = (space, address, status) => {
-    if (counted.has(address) || !["blocked", "working", "idle"].includes(status)) return;
-    counted.add(address);
-    const group = counts.get(space) ?? { blocked: 0, working: 0, idle: 0 };
+  for (const [address, status] of statuses) {
+    const space = owner(address);
+    if (!space || !['blocked', 'working', 'idle', 'done'].includes(status)) continue;
+    const group = counts.get(space) ?? { blocked: 0, working: 0, idle: 0, done: 0 };
     group[status]++;
     counts.set(space, group);
-  };
-  for (const root of agentSnapshot) {
-    if (listedDescendants.has(root.address)) continue;
-    add(root.space, root.address, root.status);
-    for (const child of descendants.get(root.address) ?? []) add(root.space, child.address, childStatus(child, listed));
   }
   return counts;
 }
@@ -470,7 +473,7 @@ export default class Spaces extends View {
   // branch goes when the name already says it (a worktree is named after its branch),
   // and master/main go: nearly every space is on one. When the row is full, it
   // and the name both start from their text's width and give way in proportion.
-  gitTail(g, tree, name, t) {
+  gitTail(g, tree, name, t, counts) {
     const raw = g.branch ?? "detached";
     const fullName = name.toLowerCase();
     const emoji = EMOJI.exec(name)?.[0];
@@ -484,7 +487,8 @@ export default class Spaces extends View {
     const where = [repo, branch].filter(Boolean).join(" \u00b7 ");
     return h_flex()
       .flex_auto()
-      .min_w(where ? SIDE_MIN : 0)
+      .min_w(where && !counts ? SIDE_MIN : 0)
+      .overflow_hidden()
       .gap(5)
       .justify_end()
       .items_center()
@@ -498,6 +502,7 @@ export default class Spaces extends View {
   badges(counts, t) {
     if (!counts) return null;
     const label = (count, status) => `${count} ${status} agent${count === 1 ? "" : "s"}`;
+    const unseen = `${counts.done} unseen result${counts.done === 1 ? '' : 's'}`;
     return h_flex().flex_none().gap(5).items_center()
       .when(counts.blocked > 0, el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(t.blocked).tooltip(label(counts.blocked, "blocked")).child(`!${counts.blocked}`)))
       .when(counts.working > 0, el => el.child(h_flex().flex_none().gap(2).items_center().text_size(10.5).text_color(t.working).tooltip(label(counts.working, "working"))
@@ -505,7 +510,9 @@ export default class Spaces extends View {
         .child(String(counts.working))))
       .when(counts.idle > 0, el => el.child(h_flex().flex_none().gap(2).items_center().text_size(10.5).text_color(t.idle ?? t.dim).tooltip(label(counts.idle, "idle"))
         .child(div().size(7).rounded(4).border(1.5).border_color(t.idle ?? t.dim))
-        .child(String(counts.idle))));
+        .child(String(counts.idle))))
+      .when(counts.done > 0, el => el.child(div().flex_none().px(5).rounded(7).text_size(10.5).font_semibold()
+        .bg(t.ansi2 + '26').text_color(t.foreground).tooltip(unseen).accessibility_label(unseen).child(`✓ Finished ${counts.done}`)));
   }
 
   row({ w, i, g, tree, counts }, t) {
@@ -556,13 +563,13 @@ export default class Spaces extends View {
       .on_mouse_down("right", () => this.menu(w))
       .child(
         h_flex()
-          .gap(9)
+          .gap(counts ? 5 : 9)
           .items_center()
-          .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
+          .when(Boolean(tree), el => el.child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
+          .child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name)))
+          .child(div().flex_initial().min_w(counts ? 32 : SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
           .when(Boolean(counts), el => el.child(this.badges(counts, t)))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(g ? this.gitTail(g, tree, w.name, t, counts) : div().flex_1()),
       );
   }
 
@@ -587,7 +594,7 @@ export default class Spaces extends View {
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
-    const counts = agentCounts(agents(), terminals());
+    const counts = collapsed ? new Map() : agentCounts(agents(), terminals());
     const ids = new Set(sp.map(p => p.id));
     const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
     let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
