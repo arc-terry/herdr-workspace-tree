@@ -1,6 +1,8 @@
-// Exercise the Machine panel against a small Herdr host snapshot.
+// Exercise the Machines panel against a small Herdr host snapshot.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { panelSnapshot, assertBadges, avatarFill } from './panel-status.mjs';
 
 const state = {
   machines: [
@@ -23,9 +25,11 @@ const state = {
 };
 const host = {
   machines: () => state.machines,
+  agents: () => state.agents ?? [],
+  terminals: () => state.terminals ?? [],
   spaces: () => state.spaces,
   layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null,
-  theme: () => ({ chrome: 'chrome', foreground: 'foreground', muted: 'muted', dim: 'dim', selected: 'selected', hover: 'hover', border: 'border', working: 'working', blocked: 'blocked' }),
+  theme: () => ({ chrome: 'chrome', foreground: 'foreground', muted: 'muted', dim: 'dim', selected: 'selected', hover: 'hover', border: 'border', working: 'working', blocked: 'blocked', idle: 'idle', ansi2: '#228855' }),
   run(...args) { state.runs.push(args); },
 };
 function element(source) {
@@ -38,12 +42,13 @@ function element(source) {
       if (key === 'child') node.items.push(args[0]);
       if (key === 'children') node.items.push(...args[0]);
       if (key === 'on_click') node.onClick = args[0];
+      if (key === 'when' && args[0]) args[1](el);
       return el;
     };
   } });
 }
-globalThis.fixture = { ...host, View: class {}, div: element, v_flex: element, h_flex: element, Button: { new: id => element('Button').id(id) } };
-const exportsFor = { herdr: Object.keys(host), 'gpui-kit': ['View', 'div'], 'gpui-base': ['v_flex', 'h_flex', 'Button'] };
+globalThis.fixture = { ...host, View: class {}, div: element, svg: element, v_flex: element, h_flex: element, Button: { new: id => element('Button').id(id) } };
+const exportsFor = { herdr: Object.keys(host), 'gpui-kit': ['View', 'div', 'svg'], 'gpui-base': ['v_flex', 'h_flex', 'Button'] };
 registerHooks({ resolve(name, context, next) {
   if (!(name in exportsFor)) return next(name, context);
   return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(`export const {${exportsFor[name]}} = globalThis.fixture;`) };
@@ -64,9 +69,10 @@ function find(node, rowId) {
 const click = node => node.onClick?.();
 const label = node => node.calls.find(([name]) => name === 'accessibility_label')?.[1][0];
 
-assert.deepEqual(text(render()).filter(value => ['Machine', 'This computer', 'remote', 'local', 'loading', 'away', 'empty', 'Ready', 'Loading', 'Unavailable', 'No spaces'].includes(value)), [
-  'Machine', 'This computer', 'Ready', 'remote', 'Ready', 'local', 'Ready', 'loading', 'Loading', 'away', 'Unavailable', 'empty', 'No spaces',
+assert.deepEqual(text(render()).filter(value => ['Machines', 'This computer', 'remote', 'local', 'loading', 'away', 'empty', 'Ready', 'Loading', 'Unavailable', 'No spaces'].includes(value)), [
+  'Machines', 'This computer', 'Ready', 'remote', 'Ready', 'local', 'Ready', 'loading', 'Loading', 'away', 'Unavailable', 'empty', 'No spaces',
 ], 'the panel lists local and every remote availability state');
+assert.equal(JSON.parse(readFileSync(new URL('../mods/customer-machines/mod.json', import.meta.url))).title, 'Machines');
 const localRow = find(render(), 'machine-local');
 const remoteRow = find(render(), 'machine-remote-remote');
 const remoteNamedLocalRow = find(render(), 'machine-remote-local');
@@ -100,4 +106,24 @@ assert.deepEqual(state.runs, [['space.select', { id: 'remote-a' }]], 'a stale re
 state.narrow = true;
 const compactRemote = find(render(), 'machine-remote-remote');
 assert.match(label(compactRemote), /remote.*Ready.*selectable/, 'the compact row remains accessible with host state and selection availability');
-console.log('PASS: Machine panel lists host states and selects validated remembered Spaces');
+Object.assign(state, panelSnapshot());
+assertBadges(find(render(), 'machine-local'), {});
+assert.equal(avatarFill(find(render(), 'machine-local'), 'T'), undefined);
+state.narrow = false;
+const busy = find(render(), 'machine-local');
+assert(text(busy).includes('Ready'));
+assertBadges(busy, {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 2'});
+assert.match(label(busy), /Ready.*selectable.*2 blocked.*1 working.*1 idle.*2 unseen results/);
+assertBadges(find(render(), 'machine-remote-remote'), {working: '1'});
+assertBadges(find(render(), 'machine-remote-local'), {});
+assertBadges(find(render(), 'machine-remote-empty'), {});
+state.agents[0].status = 'idle';
+assertBadges(find(render(), 'machine-local'), {blocked: '!2', working: '1', idle: '2', done: '✓ Finished 1'});
+state.machines.reverse();
+const restarted = new Machines().render();
+for (const [row, glyph] of [[localRow, 'T'], [remoteRow, 'R'], [remoteNamedLocalRow, 'L']]) {
+  const fill = avatarFill(row, glyph);
+  assert.match(fill, /^#[0-9a-f]{6}$/i);
+  assert.equal(avatarFill(find(restarted, row.rowId), glyph), fill, 'machine colors survive reordering and restart');
+}
+console.log('PASS: Machines preserves availability and selection alongside stable avatars and totals');

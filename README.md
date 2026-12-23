@@ -1,6 +1,6 @@
 # Spaces Tree for Herdr
 
-Navigate Machine, Spaces, and the Forest tab/agent/shell tree from one sidebar. Each terminal keeps its address, current folder, and elapsed status time when available. Open **Files** over the terminal to read a file without shrinking the pane. **Changes** stays docked.
+Navigate Machines, Spaces, and the Forest tab/agent/shell tree from one sidebar. Each terminal keeps its address, current folder, and elapsed status time when available. Open **Files** over the terminal to read a file without shrinking the pane. **Changes** stays docked.
 
 ![Workspace tree with a project lead, nested reviewer, shell and floating Files browser in a demo project](preview.png)
 
@@ -20,11 +20,11 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 
 ## Use the workspace
 
-- **Machine** sits above Spaces and lists This computer plus every remote host, including loading and unavailable ones. A ready row selects its most recently active space, falling back to its first current space; rows without a selectable space stay disabled.
-- Use **Spaces** to select or create a space. In the wide panel, each Space name is followed by nonzero agent counts: `!` for blocked, a spinner for working, and a hollow circle for idle. Hover a marker for its label. Counts include child agents, not shells. The compact rail and other layouts are unchanged.
+- **Machines** lists This computer and every remote host. In wide rows, a colored initial identifies each machine. Its availability (Ready, Loading, Unavailable or No spaces) is separate from the agent totals across its Spaces. A ready row selects its most recently active space, falling back to its first current space; rows without a selectable space stay disabled.
+- Use **Spaces** to select or create a space. Each wide row matches its Forest heading’s avatar and counts, even when folded. All three panels show only nonzero counts: `!` blocked, a working spinner, a hollow idle circle and `✓ Finished N` for unseen results. Hover for details. A child counts once in its root agent’s Space; shells don’t count. The compact rail and other layouts are unchanged.
 - In Forest’s **Mode ▾** menu, **Machine** (the default) shows all spaces on the selected space’s machine and names that machine in the heading. **Space** shows only the selected space, names it in the heading, and hides unassigned shells. Forest follows the selected Space in both modes and remembers the mode across restarts.
 - Selecting a different space reveals its active tab and folds the other visible spaces. Re-clicking the active space does not reset Forest. If the selected machine is loading or unavailable, Forest shows that status instead of another machine’s terminals.
-- Forest headings select their space or tab by ID; their chevrons fold without navigating. Space headings show separate counts for blocked agents (`!`), unseen completions (dot), and working agents (spinner), even when folded. Idle agents are not counted; completion counts clear as Herdr marks those agents seen. Child agents nest under their parent; shells stay alongside root agents and show the same elapsed-status suffix. Select a terminal to focus its pane, or peek if it has no pane. The narrow rail shows agent addresses only.
+- Forest headings select their space or tab by ID; their chevrons fold without navigating. Herdr marks results seen when you look at them, which can include restoring focus when you return to a Space. Finished counts follow Herdr; individual finished agents still use a dot. Child agents nest under their parent; shells stay alongside root agents and show the same elapsed-status suffix. Select a terminal to focus its pane, or peek if it has no pane. The narrow rail shows agent addresses only.
 - When terminal focus changes, Forest reveals and scrolls to that terminal’s row if it’s in the current scope. Terminal IDs are bold and use the theme’s accent color.
 - **Files** toggles a movable, nonmodal browser of the focused terminal’s folder: click it once to open and again to close. Its dropped position is reused after restart; drag its header to move it or click **×** to close it. Its size stays fixed until the separate native resize capability is available. **Changes**, when enabled, opens the right-hand Git panel.
 
