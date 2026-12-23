@@ -1,6 +1,7 @@
 // Exercise the real render() with a small Herdr snapshot, without changing live sessions.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { panelSnapshot, assertBadges, avatarFill, nodes, arg } from './panel-status.mjs';
 
 const state = {
   spaces: [
@@ -32,7 +33,7 @@ const host = {
     { address: 'remote/t4', state: 'live', program: { agent: false, name: 'zsh' } },
   ],
   panes: () => [{ terminal: 't1', tab: 'a', cwd: '/work/project' }, { terminal: 't3', tab: 'a', cwd: state.shellCwd }],
-  shared: key => state.shared[key], focused: () => state.focused, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => state.props, theme: () => ({ selected: 'selected', working: 'working', accent: 'accent' }),
+  shared: key => state.shared[key], focused: () => state.focused, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => state.props, theme: () => ({ selected: 'selected', working: 'working', accent: 'accent', ansi2: '#228855', foreground: 'foreground', done: 'done' }),
   setAgentOrder() {}, run(...args) { state.runs.push(args); }, setShared(key, value) { state.shared[key] = value; }, openOverlay(spec) { state.popup = spec; }, closeOverlay(id) { state.closed = id; }, window() {},
 };
 function element(source) {
@@ -96,6 +97,7 @@ const click = (node) => {
   return event;
 };
 assert.deepEqual(ids(), ['sp-s', 'tab-a', 'ag-t1', 'sub-t2', 'sub-t3', 'tab-b', 'sp-other', 'sp-empty', 'other-terminals', 'unassigned-other-terminals', 'sub-t4'], 'an unassigned remote shell never appears in the local Forest');
+for (const id of ['other-terminals', 'unassigned-other-terminals']) assertBadges(find(render(), id), {});
 assert(!view.folded.has('sp-s') && !view.folded.has('tab-a'), 'initial Forest shows the selected space and active tab');
 assert(view.folded.has('sp-other'), 'initial Forest collapses non-active spaces');
 scroll.items.length = 0;
@@ -273,15 +275,19 @@ state.terminalRecords = [
   { address: 'remote/t10', state: 'live', program: { agent: false } },
   { address: 'remote2/t7', state: 'live', status: 'working', parent: 'remote/t7', program: { agent: true } },
 ];
-const headingCounts = (id) => text(find(render(), id)).filter(value => /^![0-9]+$|^•[0-9]+$|^[0-9]+$/.test(value));
+const heading = id => find(render(), `sp-${id}`);
 view.folded.clear();
-assert.deepEqual(headingCounts('sp-s'), ['!2', '1', '3'], 'a mixed space shows blocked, unseen-done, and working counts in order');
+assertBadges(heading('s'), {blocked: '!2', working: '3', idle: '1', done: '✓ Finished 1'});
+assert.equal(avatarFill(heading('s'), 'P'), '#22a99a');
+assert(!nodes(heading('s')).some(n => arg(n, 'size') === 6), 'no second completion dot');
+assert(nodes(find(render(), 'sub-t2')).some(n => arg(n, 'bg') === 'done'), 'individual agent still has a done dot');
+assertBadges(find(render(), 'tab-a'), {});
 assert(hasSpinner(find(render(), 'sp-s')), 'the working count stays beside the Forest heading spinner');
 assert(spinner(find(render(), 'sp-s')).calls.some(([name, args]) => name === 'text_color' && args[0] === 'working'), 'the heading spinner keeps its working color');
 assert(!hasSpinner(find(render(), 'tab-a')), 'status counts are shown on the space heading, not its tab');
 assert(!find(render(), 'sp-remote/s'), 'no heading or counts from another machine');
 view.folded.add('sp-s');
-assert.deepEqual(headingCounts('sp-s'), ['!2', '1', '3'], 'a folded space heading retains all of its status counts');
+assertBadges(heading('s'), {blocked: '!2', working: '3', idle: '1', done: '✓ Finished 1'});
 state.narrow = true;
 assert.equal(find(render(), 'sp-s'), undefined, 'compact Forest continues to omit space headings');
 assert(!ids().includes('ag-remote/t7'), 'compact rail excludes remote agents while local is selected');
@@ -290,7 +296,7 @@ state.spaces[1].active = true;
 assert.deepEqual(ids(), ['ag-remote/t7'], 'compact rail follows the selected machine');
 state.narrow = false;
 const remoteRows = ids();
-assert.deepEqual(headingCounts('sp-remote/s'), ['!1', '1'], 'only the remote root and its own live child contribute');
+assertBadges(heading('remote/s'), {blocked: '!1', working: '1'});
 assert.deepEqual(remoteRows.slice(0, 5), ['sp-remote/s', 'tab-remote/a', 'ag-remote/t7', 'sub-remote/t8', 'sub-remote/t9'], 'bare remote shell labels resolve within their own machine');
 assert(remoteRows.includes('sub-remote/t10'), 'a same-machine unassigned shell remains reachable');
 assert(!remoteRows.includes('sp-s') && !remoteRows.includes('sub-remote2/t7'));
@@ -326,7 +332,7 @@ state.props = null;
 assert(text(render()).includes('Forest · remote project'), 'Space mode names the selected Space in the Forest heading');
 assert(!ids().includes('sp-s') && !ids().includes('sub-remote/t10'), 'Space mode excludes other Spaces and unassigned same-machine shells');
 assert(ids().includes('ag-remote/t7') && ids().includes('sub-remote/t8') && ids().includes('sub-remote/t9'), 'Space mode keeps its agents, descendants, and qualified labelled shell');
-assert.deepEqual(headingCounts('sp-remote/s'), ['!1', '1'], 'Space mode keeps the selected Space counts');
+assertBadges(heading('remote/s'), {blocked: '!1', working: '1'});
 state.narrow = true;
 assert.deepEqual(ids(), ['ag-remote/t7'], 'the compact rail keeps only agents from the selected Space');
 state.narrow = false;
@@ -378,4 +384,27 @@ assert.deepEqual(state.runs, [], 'choosing the active mode does not navigate or 
 state.props = null;
 state.narrow = true;
 assert.equal(find(render(), 'forest-mode'), undefined, 'no menu control in the compact rail');
+state.narrow = false;
+const snapshot = panelSnapshot();
+Object.assign(state, { spaces: snapshot.spaces, agentRecords: snapshot.agents, terminalRecords: snapshot.terminals, focused: null });
+state.shared['space.colors'] = {local: '#345678'};
+assertBadges(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
+assert(click(find(render(), 'fold-sp-local')).stopped);
+assert.equal(avatarFill(heading('local'), '🧑‍💻'), '#345678');
+assert.deepEqual(state.runs, []);
+assertBadges(heading('quiet'), {done: '✓ Finished 1'});
+click(heading('quiet'));
+assert.deepEqual(state.runs, [['space.select', {id: 'quiet'}]]);
+state.shared['forest.mode'] = 'space';
+state.spaces[0].active = false;
+state.spaces[1].active = true;
+assertBadges(heading('quiet'), {done: '✓ Finished 1'});
+state.agentRecords[0].status = 'idle';
+assertBadges(heading('quiet'), {done: '✓ Finished 1'});
+state.spaces[1].active = false;
+state.spaces[0].active = true;
+assertBadges(heading('local'), {blocked: '!2', working: '1', idle: '2'});
+state.spaces[0].active = false;
+state.spaces[2].active = true;
+assertBadges(heading('remote/project'), {working: '1'});
 console.log('PASS: Forest preserves machine and Space scoped navigation and counts');

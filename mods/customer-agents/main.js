@@ -40,6 +40,46 @@ const kidStatus = (k, listed) => {
   const s = k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
+
+// All three panels attribute kept children before filtering by Space or machine.
+function agentCounts(agentSnapshot, terminalSnapshot, listed) {
+  const owners = new Map(agentSnapshot.map(a => [a.address, a.space]));
+  const statuses = new Map(listed);
+  const parents = new Map();
+  const prefix = id => id.slice(0, id.indexOf('/') + 1);
+  for (const child of terminalSnapshot) {
+    if (child.state !== 'live' || !child.program?.agent || !child.parent || prefix(child.address) !== prefix(child.parent)) continue;
+    parents.set(child.address, child.parent);
+    statuses.set(child.address, kidStatus(child, listed));
+  }
+  const owner = address => {
+    const parent = parents.get(address);
+    if (parent) {
+      parents.delete(address); // Resolve each edge once, even for cyclic snapshots.
+      owners.set(address, owner(parent) ?? owners.get(address));
+    }
+    return owners.get(address);
+  };
+  const counts = new Map();
+  for (const [address, status] of statuses) {
+    const space = owner(address);
+    if (!space || !['blocked', 'working', 'idle', 'done'].includes(status)) continue;
+    const group = counts.get(space) ?? { blocked: 0, working: 0, idle: 0, done: 0 };
+    group[status]++;
+    counts.set(space, group);
+  }
+  return counts;
+}
+
+// Match customer-spaces, including its stored palette and whole leading emoji.
+const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
+function spaceAvatar(name, color = 'ansi6', t) {
+  const fill = color.startsWith('#') ? color : (MARK[color] ?? t[color]);
+  const glyph = EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? '?');
+  return h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color('#ffffff').child(glyph);
+}
+
 // A child agent belongs to its parent's row, not to a second tab or Pinned section.
 // The caller passes only root agents here; withKids renders their live descendants.
 function customSections(spaces, roots, shells, panes, machine) {
@@ -209,6 +249,21 @@ export default class Agents extends View {
     return div().size(7).mx(3).flex_none().rounded(4).bg(a.status === "done" ? color : t.dim + "00");
   }
 
+  badges(counts, t) {
+    const label = (count, status) => `${count} ${status} agent${count === 1 ? "" : "s"}`;
+    const unseen = `${counts.done} unseen result${counts.done === 1 ? '' : 's'}`;
+    return h_flex().flex_none().gap(5).items_center()
+      .when(counts.blocked > 0, el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(t.blocked).tooltip(label(counts.blocked, "blocked")).child(`!${counts.blocked}`)))
+      .when(counts.working > 0, el => el.child(h_flex().flex_none().gap(2).items_center().text_size(10.5).text_color(t.working).tooltip(label(counts.working, "working"))
+        .child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900))
+        .child(String(counts.working))))
+      .when(counts.idle > 0, el => el.child(h_flex().flex_none().gap(2).items_center().text_size(10.5).text_color(t.idle ?? t.dim).tooltip(label(counts.idle, "idle"))
+        .child(div().size(7).rounded(4).border(1.5).border_color(t.idle ?? t.dim))
+        .child(String(counts.idle))))
+      .when(counts.done > 0, el => el.child(div().flex_none().px(5).rounded(7).text_size(10.5).font_semibold()
+        .bg(t.ansi2 + '26').text_color(t.foreground).tooltip(unseen).accessibility_label(unseen).child(`✓ Finished ${counts.done}`)));
+  }
+
   render(cx) {
     const t = theme();
     const spaceSnapshot = spaces();
@@ -258,21 +313,8 @@ export default class Agents extends View {
     const direct = notice ? [] : shells.filter(onMachine).filter(s => mode !== 'space' || qualifiedId(machine, s.labels?.['herdr.space']) === activeSpace.id);
     const descendants = new Map(list.map((a) => [a.address, this.tree(all, a.address)]));
     const listedDescendants = new Set([...descendants.values()].flatMap((kids) => kids.map((kid) => kid.t.address).filter((address) => this.listed.has(address))));
-    const headingCounts = new Map();
-    const counted = new Set();
-    const countStatus = (space, address, status) => {
-      if (counted.has(address)) return;
-      counted.add(address);
-      if (status !== "blocked" && status !== "done" && status !== "working") return;
-      const counts = headingCounts.get(space) ?? { blocked: 0, done: 0, working: 0 };
-      counts[status]++;
-      headingCounts.set(space, counts);
-    };
-    for (const root of list) {
-      if (listedDescendants.has(root.address)) continue;
-      countStatus(root.space, root.address, root.status);
-      for (const kid of descendants.get(root.address) ?? []) countStatus(root.space, kid.t.address, kidStatus(kid.t, this.listed));
-    }
+    const headingCounts = collapsed ? null : agentCounts(agentSnapshot, terminalSnapshot, this.listed);
+    const colors = shared('space.colors') ?? {};
     const shown = focused()?.terminal;
     let focusedRow;
     // Kept child agents have one nested row, while compact mode keeps every agent reachable.
@@ -438,6 +480,8 @@ export default class Agents extends View {
     // navigation target, so their heading remains a fold control.
     const header = (g, isTab) => {
       const open = !this.folded.has(g.id);
+      const isSpace = !isTab && g.spaceId;
+      const counts = isSpace && headingCounts.get(g.spaceId);
       const count = g.members.length + g.terminals.length;
       const canFold = g.tabs ? g.tabs.length > 0 : count > 0;
       const active = Boolean(g.tabId && g.spaceId === activeSpace?.id && activeSpace.tabs.find((tab) => tab.id === g.tabId)?.active);
@@ -464,13 +508,13 @@ export default class Agents extends View {
           if (g.spaceId !== activeSpace?.id) run("space.select", { id: g.spaceId });
           if (g.tabId) run("tab.select", { id: g.tabId });
         })
-        .child(div().truncate().text_color(t.dim).child(g.label))
-        .when(!isTab && headingCounts.get(g.spaceId)?.blocked, (el) => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(t.blocked).child(`!${headingCounts.get(g.spaceId).blocked}`)))
-        .when(!isTab && headingCounts.get(g.spaceId)?.done, (el) => el.child(h_flex().gap(2).flex_none().items_center().text_size(10.5).text_color(t.done).child(div().size(6).rounded(3).bg(t.done)).child(String(headingCounts.get(g.spaceId).done))))
-        .when(!isTab && headingCounts.get(g.spaceId)?.working, (el) => el.child(h_flex().gap(2).flex_none().items_center().text_size(10.5).text_color(t.working).child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)).child(String(headingCounts.get(g.spaceId).working))))
+        .when(isSpace, el => el.child(spaceAvatar(g.label, colors[g.spaceId], t)))
+        .child(div().min_w(0).truncate().text_color(t.dim).child(g.label))
+        .when(counts, el => el.child(this.badges(counts, t)))
         .child(div().flex_1())
         .when(canFold, (el) => el.child(div()
           .id(`fold-${g.id}`)
+          .flex_none()
           .p(3)
           .rounded(4)
           .hover((s) => s.bg(t.hover))
