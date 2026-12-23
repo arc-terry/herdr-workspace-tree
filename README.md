@@ -4,7 +4,7 @@ Navigate Machines, Spaces, and the Forest tab/agent/shell tree from one sidebar.
 
 ![Workspace tree with a project lead, nested reviewer, shell and floating Files browser in a demo project](preview.png)
 
-See the [v0.9.0 release notes](docs/releases/v0.9.0.md) for Space-row agent counts, tested Herdr versions, and upgrade instructions.
+See the [v0.10.0 release notes](docs/releases/v0.10.0.md) for matching agent counts across Machines, Spaces, and Forest, tested Herdr versions, and upgrade instructions.
 
 ## Install
 
