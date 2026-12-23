@@ -13,8 +13,12 @@ function find(node, id) {
   return null;
 }
 
-// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+// Reserve room for identity and controls, then budget icons, gaps and count digits.
+function wrapBadges(counts, width) {
+  const fixed = { blocked: 10, working: 19, idle: 14, done: 68 };
+  return counts && width < Object.entries(counts).reduce((px, [kind, n]) =>
+    n ? px + fixed[kind] + 7 * String(n).length : px, 128);
+}
 const qualifiedId = (machine, id) => machine && id && !id.includes('/') ? `${machine}/${id}` : id;
 const forestMode = () => (shared('forest.mode') ?? localStorage.getItem('forest.mode')) === 'space' ? 'space' : 'machine';
 const setForestMode = mode => {
@@ -25,10 +29,11 @@ const setForestMode = mode => {
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
 function toggleSidebar() {
   const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
+  const narrow = width < 160;
+  if (!narrow) setShared("sidebar.width", width);
   // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+  setShared("sidebar.collapsed", !narrow);
+  run("layout.resize", { id: "sidebar", px: narrow ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
 }
 
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
@@ -290,7 +295,8 @@ export default class Agents extends View {
         .child(choice('mode-machine', 'machine', 'Machine', machineDetail))
         .child(choice('mode-space', 'space', 'Space', spaceDetail));
     }
-    const collapsed = narrow();
+    const width = find(layout(), 'sidebar')?.size?.px ?? Infinity;
+    const collapsed = width < 160;
     const layouts = machines();
     const availability = layouts.find(m => m.name === machine)?.layout;
     let notice;
@@ -489,15 +495,15 @@ export default class Agents extends View {
         open ? this.folded.add(g.id) : this.folded.delete(g.id);
         cx.notify();
       };
-      return h_flex()
+      const wrap = wrapBadges(counts, width);
+      const heading = (wrap ? v_flex() : h_flex())
         .id(g.id)
         .px(8)
         .when(isTab, el => el.pl(20))
         .pt(8)
-        .h(30)
+        .when(!wrap, el => el.h(30).gap(6).items_center())
+        .when(wrap, el => el.gap(2).pb(3))
         .flex_none()
-        .gap(6)
-        .items_center()
         .text_size(11)
         .font_medium()
         .cursor_pointer()
@@ -507,10 +513,11 @@ export default class Agents extends View {
           if (!g.spaceId) return canFold && toggle(cx);
           if (g.spaceId !== activeSpace?.id) run("space.select", { id: g.spaceId });
           if (g.tabId) run("tab.select", { id: g.tabId });
-        })
+        });
+      const line = (wrap ? h_flex().w_full().gap(6).items_center() : heading)
         .when(isSpace, el => el.child(spaceAvatar(g.label, colors[g.spaceId], t)))
         .child(div().min_w(0).truncate().text_color(t.dim).child(g.label))
-        .when(counts, el => el.child(this.badges(counts, t)))
+        .when(counts && !wrap, el => el.child(this.badges(counts, t)))
         .child(div().flex_1())
         .when(canFold, (el) => el.child(div()
           .id(`fold-${g.id}`)
@@ -523,6 +530,7 @@ export default class Agents extends View {
             toggle(cx);
           })
           .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim))));
+      return wrap ? heading.child(line).child(this.badges(counts, t).w_full().flex_wrap().gap(3)) : line;
     };
     const terminalRow = terminal => {
       const item = this.subRow(t, { t: terminal, lines: [] }, shown, false, true, terminalPanes.has(terminal.address), this.since(terminal), now);

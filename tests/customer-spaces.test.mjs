@@ -1,7 +1,7 @@
 // Exercise the owned Spaces render against attributed local and remote agent snapshots.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { panelSnapshot, assertBadges, avatarFill } from './panel-status.mjs';
+import { panelSnapshot, assertBadges, assertWrapped, avatarFill } from './panel-status.mjs';
 
 const state = {
   narrow: false,
@@ -49,7 +49,7 @@ const host = {
   setShared(key, value) { state.shared[key] = value; },
   watchFolder: () => ({ cancel() {} }),
   window: () => ({ active: false }),
-  layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : { id: 'sidebar', size: { px: 268 } },
+  layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : { id: 'sidebar', size: { px: state.width ?? 268 } },
 };
 function element(source) {
   const node = { source, items: [], calls: [] };
@@ -141,6 +141,11 @@ assert(descendants(linked).some(n => n.source === 'mods/workspace-chrome/branch.
 assert(text(linked).includes('feature') && text(linked).includes('↑2'));
 assertBadges(row('quiet'), {done: '✓ Finished 1'});
 assertBadges(row('remote/project'), {working: '1'});
+state.width = 160;
+assertWrapped(row('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
+assert(text(row('local')).includes('feature'));
+assert(!row('remote/project').items.some(n => n.calls?.some(([key]) => key === 'flex_wrap')), 'a lone spinner still fits inline');
+state.width = 268;
 state.agents[0].status = 'idle';
 assertBadges(row('local'), {blocked: '!2', working: '1', idle: '2'});
 assertBadges(row('quiet'), {done: '✓ Finished 1'});

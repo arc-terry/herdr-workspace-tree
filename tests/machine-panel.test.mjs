@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { panelSnapshot, assertBadges, avatarFill } from './panel-status.mjs';
+import { panelSnapshot, assertBadges, assertWrapped, avatarFill } from './panel-status.mjs';
 
 const state = {
   machines: [
@@ -28,7 +28,7 @@ const host = {
   agents: () => state.agents ?? [],
   terminals: () => state.terminals ?? [],
   spaces: () => state.spaces,
-  layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null,
+  layout: () => ({ id: 'sidebar', size: { px: state.narrow ? 76 : state.width ?? 268 } }),
   theme: () => ({ chrome: 'chrome', foreground: 'foreground', muted: 'muted', dim: 'dim', selected: 'selected', hover: 'hover', border: 'border', working: 'working', blocked: 'blocked', idle: 'idle', ansi2: '#228855' }),
   run(...args) { state.runs.push(args); },
 };
@@ -117,6 +117,12 @@ assert.match(label(busy), /Ready.*selectable.*2 blocked.*1 working.*1 idle.*2 un
 assertBadges(find(render(), 'machine-remote-remote'), {working: '1'});
 assertBadges(find(render(), 'machine-remote-local'), {});
 assertBadges(find(render(), 'machine-remote-empty'), {});
+state.width = 160;
+const dense = find(render(), 'machine-local');
+assertWrapped(dense, {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 2'});
+assert(text(dense).includes('Ready') && text(dense).includes('This computer'));
+assert.equal(dense.source, 'Button');
+state.width = 268;
 state.agents[0].status = 'idle';
 assertBadges(find(render(), 'machine-local'), {blocked: '!2', working: '1', idle: '2', done: '✓ Finished 1'});
 state.machines.reverse();

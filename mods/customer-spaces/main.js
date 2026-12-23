@@ -17,8 +17,12 @@ function find(node, id) {
   return null;
 }
 
-// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+// Reserve room for identity and controls, then budget icons, gaps and count digits.
+function wrapBadges(counts, width) {
+  const fixed = { blocked: 10, working: 19, idle: 14, done: 68 };
+  return counts && width < Object.entries(counts).reduce((px, [kind, n]) =>
+    n ? px + fixed[kind] + 7 * String(n).length : px, 128);
+}
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -387,9 +391,10 @@ export default class Spaces extends View {
   }
 
   // The rows, under a header per machine once one isn't this computer.
-  grouped(t, collapsed, counts) {
+  grouped(t, width, counts) {
+    const collapsed = width < 160;
     const rows = this.ordered().map(row => ({ ...row, counts: counts.get(row.w.id) }));
-    const draw = (r) => (collapsed ? this.compact(r, t) : this.row(r, t));
+    const draw = (r) => (collapsed ? this.compact(r, t) : this.row(r, t, width));
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.
     this.activeAt = -1;
@@ -515,7 +520,8 @@ export default class Spaces extends View {
         .bg(t.ansi2 + '26').text_color(t.foreground).tooltip(unseen).accessibility_label(unseen).child(`✓ Finished ${counts.done}`)));
   }
 
-  row({ w, i, g, tree, counts }, t) {
+  row({ w, i, g, tree, counts }, t, width) {
+    const wrap = wrapBadges(counts, width);
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
@@ -525,7 +531,8 @@ export default class Spaces extends View {
       .relative()
       .id(`space-${w.id}`)
       .px(8)
-      .h(rowHeight({ tree }))
+      .when(!wrap, el => el.h(rowHeight({ tree })))
+      .when(wrap, el => el.py(4).gap(2))
       .flex_none()
       .justify_center()
       .rounded(8)
@@ -567,10 +574,11 @@ export default class Spaces extends View {
           .items_center()
           .when(Boolean(tree), el => el.child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
           .child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name)))
-          .child(div().flex_initial().min_w(counts ? 32 : SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
-          .when(Boolean(counts), el => el.child(this.badges(counts, t)))
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
+          .when(counts && !wrap, el => el.child(this.badges(counts, t)))
           .child(g ? this.gitTail(g, tree, w.name, t, counts) : div().flex_1()),
-      );
+      )
+      .when(wrap, el => el.child(this.badges(counts, t).w_full().flex_wrap().gap(3)));
   }
 
   compact({ w, i }, t) {
@@ -591,7 +599,8 @@ export default class Spaces extends View {
 
   render() {
     const t = theme();
-    const collapsed = narrow();
+    const width = find(layout(), 'sidebar')?.size?.px ?? Infinity;
+    const collapsed = width < 160;
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
     const counts = collapsed ? new Map() : agentCounts(agents(), terminals());
@@ -605,7 +614,7 @@ export default class Spaces extends View {
       changed = true;
     }
     if (changed) setShared("space.colors", kept);
-    const list = this.grouped(t, collapsed, counts);
+    const list = this.grouped(t, width, counts);
     // Bring the active space into view when it, or its place in the list, changes; a row already in view stays put.
     const active = sp.find(p => p.active)?.id;
     if (active !== this.revealed || this.activeAt !== this.revealedAt) {

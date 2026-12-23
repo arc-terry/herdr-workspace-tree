@@ -21,6 +21,14 @@ export const nodes = node => node && typeof node === 'object' ? [node, ...node.i
 export const arg = (node, method) => node?.calls.find(([name]) => name === method)?.[1][0];
 export const avatarFill = (row, glyph) => arg(nodes(row).find(n => n.items.includes(glyph)), 'bg');
 
+export function assertWrapped(row, expected) {
+  assertBadges(row, expected);
+  assert.equal(arg(row, 'h'), undefined, 'a dense row must grow to fit the badge line');
+  const line = row.items.find(n => n.calls?.some(([key]) => key === 'flex_wrap'));
+  assert(line, `${row.rowId} keeps counts on a separate, wrappable line`);
+  assertBadges(line, expected);
+}
+
 export function assertBadges(row, expected) {
   assert(row, 'row is visible');
   const all = nodes(row);

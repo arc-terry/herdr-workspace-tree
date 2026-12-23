@@ -15,7 +15,12 @@ function find(node, id) {
   return null;
 }
 
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+// Reserve room for identity and controls, then budget icons, gaps and count digits.
+function wrapBadges(counts, width) {
+  const fixed = { blocked: 10, working: 19, idle: 14, done: 68 };
+  return counts && width < Object.entries(counts).reduce((px, [kind, n]) =>
+    n ? px + fixed[kind] + 7 * String(n).length : px, 128);
+}
 
 function rememberedSpaces() {
   try {
@@ -100,7 +105,8 @@ export default class Machines extends View {
       remembered[keyFor(active.machine ?? null)] = active.id;
       localStorage.setItem("machines.last-space", JSON.stringify(remembered));
     }
-    const compact = narrow();
+    const width = find(layout(), 'sidebar')?.size?.px ?? Infinity;
+    const compact = width < 160;
     const bySpace = compact ? null : agentCounts(agents(), terminals());
     const row = machine => {
       const name = machine.name ?? null;
@@ -113,19 +119,22 @@ export default class Machines extends View {
       const state = machine.layout === "loading" ? "Loading" : machine.layout === "ready" ? target ? "Ready" : "No spaces" : "Unavailable";
       const rowId = name === null ? "machine-local" : `machine-remote-${name}`;
       const selected = (active?.machine ?? null) === name;
+      const wrap = wrapBadges(counts, width);
+      const identity = el => el
+        .when(!compact, el => el.child(machineAvatar(name)))
+        .child(div().flex_1().min_w(0).truncate().text_color(selected ? t.foreground : t.muted).child(label))
+        .child(div().flex_none().text_size(10.5).text_color(t.dim).child(state));
       let item = target ? Button.new(rowId).flex() : h_flex().id(rowId);
       item = item
         .px(compact || counts ? 6 : 12)
-        .h(28)
         .rounded(7)
         .items_center()
-        .gap(counts ? 4 : 6)
         .text_size(12)
         .accessibility_label([label, state, target ? 'selectable' : 'not selectable', ...summary].join(', '))
-        .when(!compact, el => el.child(machineAvatar(name)))
-        .child(div().flex_1().min_w(0).truncate().text_color(selected ? t.foreground : t.muted).child(label))
-        .child(div().flex_none().text_size(10.5).text_color(t.dim).child(state))
-        .when(counts, el => el.child(badges(counts, t)));
+        .when(!wrap, el => identity(el.h(28).gap(counts ? 4 : 6)).when(counts, el => el.child(badges(counts, t))))
+        .when(wrap, el => el.flex_none().flex_col().py(4).gap(2)
+          .child(identity(h_flex().w_full().gap(4).items_center()))
+          .child(badges(counts, t).w_full().flex_wrap().gap(3)));
       if (selected) item = item.bg(t.selected);
       if (target) item = item.cursor_pointer().hover(s => s.bg(t.hover)).focus(s => s.bg(selected ? t.selected : t.hover)).on_click(() => {
         remembered[keyFor(name)] = target.id;

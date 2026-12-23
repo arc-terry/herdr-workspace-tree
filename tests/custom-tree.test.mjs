@@ -1,7 +1,7 @@
 // Exercise the real render() with a small Herdr snapshot, without changing live sessions.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { panelSnapshot, assertBadges, avatarFill, nodes, arg } from './panel-status.mjs';
+import { panelSnapshot, assertBadges, assertWrapped, avatarFill, nodes, arg } from './panel-status.mjs';
 
 const state = {
   spaces: [
@@ -33,7 +33,7 @@ const host = {
     { address: 'remote/t4', state: 'live', program: { agent: false, name: 'zsh' } },
   ],
   panes: () => [{ terminal: 't1', tab: 'a', cwd: '/work/project' }, { terminal: 't3', tab: 'a', cwd: state.shellCwd }],
-  shared: key => state.shared[key], focused: () => state.focused, layout: () => state.narrow ? { id: 'sidebar', size: { px: 76 } } : null, props: () => state.props, theme: () => ({ selected: 'selected', working: 'working', accent: 'accent', ansi2: '#228855', foreground: 'foreground', done: 'done' }),
+  shared: key => state.shared[key], focused: () => state.focused, layout: () => ({ id: 'sidebar', size: { px: state.narrow ? 76 : state.width ?? 268 } }), props: () => state.props, theme: () => ({ selected: 'selected', working: 'working', accent: 'accent', ansi2: '#228855', foreground: 'foreground', done: 'done' }),
   setAgentOrder() {}, run(...args) { state.runs.push(args); }, setShared(key, value) { state.shared[key] = value; }, openOverlay(spec) { state.popup = spec; }, closeOverlay(id) { state.closed = id; }, window() {},
 };
 function element(source) {
@@ -389,7 +389,10 @@ const snapshot = panelSnapshot();
 Object.assign(state, { spaces: snapshot.spaces, agentRecords: snapshot.agents, terminalRecords: snapshot.terminals, focused: null });
 state.shared['space.colors'] = {local: '#345678'};
 assertBadges(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
+state.width = 160;
+assertWrapped(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
 assert(click(find(render(), 'fold-sp-local')).stopped);
+assertWrapped(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
 assert.equal(avatarFill(heading('local'), '🧑‍💻'), '#345678');
 assert.deepEqual(state.runs, []);
 assertBadges(heading('quiet'), {done: '✓ Finished 1'});
