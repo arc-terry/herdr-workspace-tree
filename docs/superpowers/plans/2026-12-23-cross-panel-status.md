@@ -36,17 +36,17 @@
 - [ ] **RED — mixed snapshot and native acknowledgement.** Use current fixture IDs `local`, `quiet`, `remote/project`. In `local` put a listed blocked root, live unlisted working child with a listed done grandchild assigned to `quiet` (list it first), unlisted `error` and raw `done` children; add a separate listed done root to `quiet`. Include a labelled shell, exited child and `remote/…` child pointing to a local parent. Give `remote/project` a qualified working root with the same suffix as the local root. Use this same snapshot in Tasks 2–3. Assert these ordered marker strings, counting the spinner and ring separately from their text:
 
 ```js
-assertBadges(row('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
-assertBadges(row('quiet'), {done: '✓ Finished 1'});
+assertBadges(row('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ 1'});
+assertBadges(row('quiet'), {done: '✓ 1'});
 assertBadges(row('remote/project'), {working: '1'});
 // Change only the kept grandchild's AgentInfo.status to idle; terminal.status remains 'done'.
 assertBadges(row('local'), {blocked: '!2', working: '1', idle: '2'});
-assertBadges(row('quiet'), {done: '✓ Finished 1'});
+assertBadges(row('quiet'), {done: '✓ 1'});
 ```
 
-- [ ] **RED — appearance and controls.** Keep the existing zero, selection, drag and rail tests. Extend the original mixed row to include `✓ Finished 1`. Check `spin(900)` only on working, idle `border(1.5)` without fill, count-aware tooltips, a rounded green tint with foreground text and no animation on Finished. With `🧑‍💻 Project`, `state.shared['space.colors'] = {local: '#345678'}` and linked git data, assert the entire emoji, exact fill, branch marker and git tail survive together. Run `node tests/customer-spaces.test.mjs`; expect missing Finished/incorrect foreign attribution before changes.
+- [ ] **RED — appearance and controls.** Keep the existing zero, selection, drag and rail tests. Extend the original mixed row to include `✓ 1`. Check all three panels stay inline at 232 px and wrap mixed counts at 160 px. Check `spin(900)` only on working, idle `border(1.5)` without fill, count-aware tooltips, a rounded green tint with foreground text and no animation on Finished. With `🧑‍💻 Project`, `state.shared['space.colors'] = {local: '#345678'}` and linked git data, assert the entire emoji, exact fill, branch marker and git tail survive together. Run `node tests/customer-spaces.test.mjs`; expect missing Finished/incorrect foreign attribution before changes.
 - [ ] **GREEN — attribution.** Adapt `agentCounts` and `childStatus`. Index live agent terminals by full address and parent once. Follow same-machine live agent links to determine the highest listed ancestor before crediting any listed child; ignore non-agent links and unmatched unlisted terminals. Use visited addresses to prevent repeats; avoid a terminal scan per node. Use full Space IDs, never split them. Listed statuses win, unlisted `error → blocked`, `done → idle`. Ignore unknown statuses. Produce no empty group. Use only one `agents()` and `terminals()` read per wide render.
-- [ ] **GREEN — rendering.** Reuse Spaces' `MARK`, `spaceAvatar`, `shared('space.colors')`, `ansi6` fallback and 18 px avatar, including beside the linked-worktree marker. Keep the existing three badges and append a nonshrinking rounded `✓ Finished ${n}` with low-alpha `t.ansi2` green background and `t.foreground` text. Use `${n} unseen result${n === 1 ? '' : 's'}` as tooltip and accessible description. Keep names and git tail flexible, not counts. Do not modify `compact`, git refresh or input handlers.
+- [ ] **GREEN — rendering.** Reuse Spaces' `MARK`, `spaceAvatar`, `shared('space.colors')`, `ansi6` fallback and 18 px avatar, including beside the linked-worktree marker. Keep the existing three badges and append a nonshrinking rounded `✓ ${n}` with low-alpha `t.ansi2` green background and `t.foreground` text. Use `${n} unseen result${n === 1 ? '' : 's'}` as tooltip and accessible description. Keep names and git tail flexible, not counts. Do not modify `compact`, git refresh or input handlers.
 - [ ] Run `node tests/customer-spaces.test.mjs`; expect PASS including the unchanged compact `['1', '·']`.
 - [ ] Commit: `git add -- tests/panel-status.mjs tests/customer-spaces.test.mjs mods/customer-spaces/main.js && git commit -m 'Show native unseen results and attributed agent counts in Spaces' -- tests/panel-status.mjs tests/customer-spaces.test.mjs mods/customer-spaces/main.js`.
 
@@ -56,7 +56,7 @@ assertBadges(row('quiet'), {done: '✓ Finished 1'});
 
 **Interfaces:** Reuse Task 1's fixture and assertions with `state.agentRecords`, `state.terminalRecords`, `state.spaces`. Local `agentCounts(agentSnapshot, terminalSnapshot, listed)` takes Forest's existing status map as a third argument; `badges` follows Task 1; `kidStatus(k, listed)` stays authoritative for child rows. `header(g, isTab)` consumes `g.spaceId` and `g.label`.
 
-- [ ] **RED.** Update `headingCounts` to recognize Finished, not avatar text. In the existing `sp-s` mixed test assert `assertBadges(find(render(), 'sp-s'), {blocked: '!2', working: '3', idle: '1', done: '✓ Finished 1'})` open and folded. Assert no old `size(6)` completion dot on that heading and no summary on `tab-a`, `other-terminals` or `unassigned-*`. Retain the individual done dot. Run the Task 1 snapshot assertions against `sp-${id}` in each visible scope, including `quiet` alone in Space mode and the idle transition. Verify the same `🧑‍💻`/`#345678` and named `ansi6` → `#22a99a` fallback; clicking the heading still selects, clicking its chevron stops propagation and only folds.
+- [ ] **RED.** Update `headingCounts` to recognize Finished, not avatar text. In the existing `sp-s` mixed test assert `assertBadges(find(render(), 'sp-s'), {blocked: '!2', working: '3', idle: '1', done: '✓ 1'})` open and folded. Assert no old `size(6)` completion dot on that heading and no summary on `tab-a`, `other-terminals` or `unassigned-*`. Retain the individual done dot. Run the Task 1 snapshot assertions against `sp-${id}` in each visible scope, including `quiet` alone in Space mode and the idle transition. Verify the same `🧑‍💻`/`#345678` and named `ansi6` → `#22a99a` fallback; clicking the heading still selects, clicking its chevron stops propagation and only folds.
 - [ ] Run `node tests/custom-tree.test.mjs`; expect old dot/order, absent idle/Finished or missing avatar, not a fixture error.
 - [ ] **GREEN.** Replace only the `headingCounts` accumulation with Task 1 semantics on full snapshots, before filtering by mode. Reuse existing `this.listed` and `kidStatus` rather than duplicating status conversion. Leave `tree`, `listedDescendants`, pinning, fold/reveal, `withKids`, shell grouping, mode menu and `status()` responsible for their current rows. In `header` guard changes with `!isTab && g.spaceId`. Read Spaces' existing avatar data without writing it. Replace all old heading indicators with the strip; keep the label truncatable and chevron independent.
 - [ ] Run `node tests/custom-tree.test.mjs && node tests/customer-spaces.test.mjs`; expect both PASS, including remote scoping, fold events, focus, modes and rails.
@@ -71,10 +71,10 @@ assertBadges(row('quiet'), {done: '✓ Finished 1'});
 - [ ] **RED.** Teach the machine fixture `agents`, `terminals`, `svg`, theme tokens and `.when` as in Spaces. Assert `Machines` in title and metadata, `T` for This computer and `R` for remote, unchanged fills after reversing machine order and recreating the view. Preserve a distinct remote named `local`. With Task 1's snapshot, keep `Ready` separate and assert:
 
 ```js
-assertBadges(find(render(), 'machine-local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 2'});
+assertBadges(find(render(), 'machine-local'), {blocked: '!2', working: '1', idle: '1', done: '✓ 2'});
 assertBadges(find(render(), 'machine-remote-remote'), {working: '1'});
 // Same kept-child change as Task 1; the other Space still has one unseen result.
-assertBadges(find(render(), 'machine-local'), {blocked: '!2', working: '1', idle: '2', done: '✓ Finished 1'});
+assertBadges(find(render(), 'machine-local'), {blocked: '!2', working: '1', idle: '2', done: '✓ 1'});
 ```
 
 - [ ] Verify plural `2 unseen results`, empty groups, disabled states, no new rail badges, and existing accessible labels, keyboard focus and remembered targets. Run `node tests/machine-panel.test.mjs`; expect title or missing summary failure.

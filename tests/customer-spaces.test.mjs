@@ -1,7 +1,7 @@
 // Exercise the owned Spaces render against attributed local and remote agent snapshots.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { panelSnapshot, assertBadges, assertWrapped, avatarFill } from './panel-status.mjs';
+import { panelSnapshot, assertBadges, assertInline, assertWrapped, avatarFill } from './panel-status.mjs';
 
 const state = {
   narrow: false,
@@ -108,7 +108,7 @@ const spinnerCount = node => descendants(node).filter(item => item.source === 'm
 const tooltips = node => descendants(node).flatMap(item => item.calls.filter(([name]) => name === 'tooltip').map(([, args]) => args[0]));
 
 const local = row('local');
-assertBadges(local, {blocked: '!2', working: '4', idle: '1', done: '✓ Finished 1'});
+assertBadges(local, {blocked: '!2', working: '4', idle: '1', done: '✓ 1'});
 assert.deepEqual(markerText(local), ['!2', '4', '1'], 'blocked, working, and idle badges retain the approved order');
 assert.equal(spinnerCount(local), 1, 'the working badge uses the shared spinner');
 assert.deepEqual(tooltips(local).filter(value => /agents?$/.test(value)), ['2 blocked agents', '4 working agents', '1 idle agent'], 'every badge exposes its status and count');
@@ -134,19 +134,20 @@ Object.assign(state, panelSnapshot());
 state.shared['space.colors'] = { local: '#345678' };
 view.git[JSON.stringify([null, '/quiet'])] = { name: 'demo', repo: 'demo', branch: 'main' };
 view.git[JSON.stringify([null, '/local'])] = { name: 'demo', repo: 'demo', branch: 'feature', linked: true, ahead: 2 };
+state.width = 232;
 const linked = row('local');
-assertBadges(linked, {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
+assertInline(linked, {blocked: '!2', working: '1', idle: '1', done: '✓ 1'});
 assert.equal(avatarFill(linked, '🧑‍💻'), '#345678');
 assert(descendants(linked).some(n => n.source === 'mods/workspace-chrome/branch.svg'));
 assert(text(linked).includes('feature') && text(linked).includes('↑2'));
-assertBadges(row('quiet'), {done: '✓ Finished 1'});
+assertBadges(row('quiet'), {done: '✓ 1'});
 assertBadges(row('remote/project'), {working: '1'});
 state.width = 160;
-assertWrapped(row('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
+assertWrapped(row('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ 1'});
 assert(text(row('local')).includes('feature'));
 assert(!row('remote/project').items.some(n => n.calls?.some(([key]) => key === 'flex_wrap')), 'a lone spinner still fits inline');
 state.width = 268;
 state.agents[0].status = 'idle';
 assertBadges(row('local'), {blocked: '!2', working: '1', idle: '2'});
-assertBadges(row('quiet'), {done: '✓ Finished 1'});
+assertBadges(row('quiet'), {done: '✓ 1'});
 console.log('PASS: customer Spaces attributes wide-row agent status without changing native controls');

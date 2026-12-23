@@ -1,6 +1,6 @@
 # Spaces Tree: cross-panel status badges
 
-**Status:** Visual design approved. Implementation proposal awaits owner review. Base: local `main` at `407b2f4`.
+**Status:** Owner approved the design and implementation, including wrapping on constrained rows and the compact `✓ N` label. Base: local `main` at `407b2f4`.
 
 ## Intent and approved behavior
 
@@ -8,16 +8,16 @@ A person scanning the sidebar should be able to follow work from a machine to a 
 
 ```text
 Machines
-[T] This computer   Ready       !2  ⟳3  ○1  ✓ Finished 2
+[T] This computer   Ready       !2  ⟳3  ○1  ✓ 2
 Spaces
-[P] Project                     !1  ⟳2  ○1  ✓ Finished 1
-[D] Docs                        !1  ⟳1      ✓ Finished 1
+[P] Project                     !1  ⟳2  ○1  ✓ 1
+[D] Docs                        !1  ⟳1      ✓ 1
 Forest · This computer
-[P] Project                     !1  ⟳2  ○1  ✓ Finished 1  ▾
-[D] Docs                        !1  ⟳1      ✓ Finished 1  ›
+[P] Project                     !1  ⟳2  ○1  ✓ 1  ▾
+[D] Docs                        !1  ⟳1      ✓ 1  ›
 ```
 
-Schematic, not a width prescription. Wide rows show **blocked, working, idle, Finished** in that order. Omit each zero group, including an empty strip. Use the existing themed `!N`, animated working spinner and stationary hollow idle ring, each with a count and count-aware tooltip. Only working spins. `✓ Finished N` is one stationary, rounded, muted green pill with readable text, not a lifetime total. Its tooltip explains how many results are unseen. Replace the old Forest Space-heading dot/count; do not change individual agent dots, tabs or compact glyphs.
+Schematic, not a width prescription. Wide rows show **blocked, working, idle, Finished** in that order. Omit each zero group, including an empty strip. Use the existing themed `!N`, animated working spinner and stationary hollow idle ring, each with a count and count-aware tooltip. Only working spins. `✓ N` is one stationary, rounded, muted green pill with readable text, not a lifetime total. Its tooltip explains how many results are unseen. Replace the old Forest Space-heading dot/count; do not change individual agent dots, tabs or compact glyphs.
 
 - **Machines** replaces the panel title **Machine**, not Forest's **Machine** mode. Wide machine rows gain a stable colored first-letter badge like Spaces. Local is `This computer`; remote names and the local identity remain distinct. Preserve separate `Ready`, `Loading`, `Unavailable`, `No spaces` text, enabled/disabled state, focus, selection and remembered-Space fallback. Summarize across all current Spaces on that machine, not just the active or expanded Space.
 - **Spaces and Forest** show the same avatar and counts for a given Space, even when folded. Respect Space color overrides and leading emoji. Keep worktree nesting, git information, selection, menus and drag reorder. Only real Forest Space headings get these badges, not tabs, synthetic headings, or the panel title. Preserve both modes, separate fold and navigation targets, focus reveal, pinning, peek and shell behavior.
@@ -37,7 +37,7 @@ Count each listed root and its live agent descendants once at the root's Space, 
 2. Generate mod-local copies from one source. Reduces repeated logic but adds build/sync, gallery, inventory and upgrade concerns to a renderer change. Do not assume sibling imports work.
 3. Have one mod publish totals for others. Avoids repeated computation but introduces rendering order, stale snapshots and shared writes. Reject for native unseen state. Spaces remains the sole writer of its existing `space.colors` preference.
 
-Proposed copy: `1 unseen result` / `2 unseen results`. Use a deterministic machine identity → Spaces palette mapping, not row order. Preserve the branch marker beside a worktree avatar. Prioritize readable names, availability, counts and reachable folds over long git tails. Check dense rows at the default 268 px and near the rail boundary; bring any necessary layout change back to the owner rather than silently hiding groups.
+Tooltip and accessibility copy: `1 unseen result` / `2 unseen results`. Use a deterministic machine identity → Spaces palette mapping, not row order. Preserve the branch marker beside a worktree avatar. Prioritize readable names, availability, counts and reachable folds over long git tails. Keep counts inline when they fit and wrap them below the name when constrained, without hiding groups.
 
 ## Acceptance and safety
 

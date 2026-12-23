@@ -17,7 +17,7 @@ function find(node, id) {
 
 // Reserve room for identity and controls, then budget icons, gaps and count digits.
 function wrapBadges(counts, width) {
-  const fixed = { blocked: 10, working: 19, idle: 14, done: 68 };
+  const fixed = { blocked: 10, working: 19, idle: 14, done: 26 };
   return counts && width < Object.entries(counts).reduce((px, [kind, n]) =>
     n ? px + fixed[kind] + 7 * String(n).length : px, 128);
 }
@@ -92,7 +92,7 @@ function badges(counts, t) {
       .child(div().size(7).rounded(4).border(1.5).border_color(t.idle ?? t.dim))
       .child(String(counts.idle))))
     .when(counts.done > 0, el => el.child(div().flex_none().px(5).rounded(7).text_size(10.5).font_semibold()
-      .bg(t.ansi2 + '26').text_color(t.foreground).tooltip(unseen).accessibility_label(unseen).child(`✓ Finished ${counts.done}`)));
+      .bg(t.ansi2 + '26').text_color(t.foreground).tooltip(unseen).accessibility_label(unseen).child(`✓ ${counts.done}`)));
 }
 
 export default class Machines extends View {

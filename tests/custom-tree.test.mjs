@@ -1,7 +1,7 @@
 // Exercise the real render() with a small Herdr snapshot, without changing live sessions.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { panelSnapshot, assertBadges, assertWrapped, avatarFill, nodes, arg } from './panel-status.mjs';
+import { panelSnapshot, assertBadges, assertInline, assertWrapped, avatarFill, nodes, arg } from './panel-status.mjs';
 
 const state = {
   spaces: [
@@ -277,7 +277,7 @@ state.terminalRecords = [
 ];
 const heading = id => find(render(), `sp-${id}`);
 view.folded.clear();
-assertBadges(heading('s'), {blocked: '!2', working: '3', idle: '1', done: '✓ Finished 1'});
+assertBadges(heading('s'), {blocked: '!2', working: '3', idle: '1', done: '✓ 1'});
 assert.equal(avatarFill(heading('s'), 'P'), '#22a99a');
 assert(!nodes(heading('s')).some(n => arg(n, 'size') === 6), 'no second completion dot');
 assert(nodes(find(render(), 'sub-t2')).some(n => arg(n, 'bg') === 'done'), 'individual agent still has a done dot');
@@ -287,7 +287,7 @@ assert(spinner(find(render(), 'sp-s')).calls.some(([name, args]) => name === 'te
 assert(!hasSpinner(find(render(), 'tab-a')), 'status counts are shown on the space heading, not its tab');
 assert(!find(render(), 'sp-remote/s'), 'no heading or counts from another machine');
 view.folded.add('sp-s');
-assertBadges(heading('s'), {blocked: '!2', working: '3', idle: '1', done: '✓ Finished 1'});
+assertBadges(heading('s'), {blocked: '!2', working: '3', idle: '1', done: '✓ 1'});
 state.narrow = true;
 assert.equal(find(render(), 'sp-s'), undefined, 'compact Forest continues to omit space headings');
 assert(!ids().includes('ag-remote/t7'), 'compact rail excludes remote agents while local is selected');
@@ -388,22 +388,23 @@ state.narrow = false;
 const snapshot = panelSnapshot();
 Object.assign(state, { spaces: snapshot.spaces, agentRecords: snapshot.agents, terminalRecords: snapshot.terminals, focused: null });
 state.shared['space.colors'] = {local: '#345678'};
-assertBadges(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
+state.width = 232;
+assertInline(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ 1'});
 state.width = 160;
-assertWrapped(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
+assertWrapped(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ 1'});
 assert(click(find(render(), 'fold-sp-local')).stopped);
-assertWrapped(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 1'});
+assertWrapped(heading('local'), {blocked: '!2', working: '1', idle: '1', done: '✓ 1'});
 assert.equal(avatarFill(heading('local'), '🧑‍💻'), '#345678');
 assert.deepEqual(state.runs, []);
-assertBadges(heading('quiet'), {done: '✓ Finished 1'});
+assertBadges(heading('quiet'), {done: '✓ 1'});
 click(heading('quiet'));
 assert.deepEqual(state.runs, [['space.select', {id: 'quiet'}]]);
 state.shared['forest.mode'] = 'space';
 state.spaces[0].active = false;
 state.spaces[1].active = true;
-assertBadges(heading('quiet'), {done: '✓ Finished 1'});
+assertBadges(heading('quiet'), {done: '✓ 1'});
 state.agentRecords[0].status = 'idle';
-assertBadges(heading('quiet'), {done: '✓ Finished 1'});
+assertBadges(heading('quiet'), {done: '✓ 1'});
 state.spaces[1].active = false;
 state.spaces[0].active = true;
 assertBadges(heading('local'), {blocked: '!2', working: '1', idle: '2'});

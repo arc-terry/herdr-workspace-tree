@@ -21,6 +21,11 @@ export const nodes = node => node && typeof node === 'object' ? [node, ...node.i
 export const arg = (node, method) => node?.calls.find(([name]) => name === method)?.[1][0];
 export const avatarFill = (row, glyph) => arg(nodes(row).find(n => n.items.includes(glyph)), 'bg');
 
+export function assertInline(row, expected) {
+  assertBadges(row, expected);
+  assert(!nodes(row).some(n => n.calls.some(([key]) => key === 'flex_wrap')), `${row.rowId} compact checkmark fits inline`);
+}
+
 export function assertWrapped(row, expected) {
   assertBadges(row, expected);
   assert.equal(arg(row, 'h'), undefined, 'a dense row must grow to fit the badge line');
@@ -32,7 +37,7 @@ export function assertWrapped(row, expected) {
 export function assertBadges(row, expected) {
   assert(row, 'row is visible');
   const all = nodes(row);
-  const markers = all.flatMap(n => n.items.filter(v => typeof v === 'string' && /^(?:!|✓ Finished )?\d+$/.test(v)));
+  const markers = all.flatMap(n => n.items.filter(v => typeof v === 'string' && /^(?:!|✓ )?\d+$/.test(v)));
   assert.deepEqual(markers, Object.values(expected), `${row.rowId} visible agent counts`);
   const tips = Object.entries(expected).map(([kind, value]) => {
     const count = value.match(/\d+$/)[0];

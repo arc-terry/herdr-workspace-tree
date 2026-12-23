@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { panelSnapshot, assertBadges, assertWrapped, avatarFill } from './panel-status.mjs';
+import { panelSnapshot, assertBadges, assertInline, assertWrapped, avatarFill } from './panel-status.mjs';
 
 const state = {
   machines: [
@@ -110,21 +110,22 @@ Object.assign(state, panelSnapshot());
 assertBadges(find(render(), 'machine-local'), {});
 assert.equal(avatarFill(find(render(), 'machine-local'), 'T'), undefined);
 state.narrow = false;
+state.width = 232;
 const busy = find(render(), 'machine-local');
 assert(text(busy).includes('Ready'));
-assertBadges(busy, {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 2'});
+assertInline(busy, {blocked: '!2', working: '1', idle: '1', done: '✓ 2'});
 assert.match(label(busy), /Ready.*selectable.*2 blocked.*1 working.*1 idle.*2 unseen results/);
 assertBadges(find(render(), 'machine-remote-remote'), {working: '1'});
 assertBadges(find(render(), 'machine-remote-local'), {});
 assertBadges(find(render(), 'machine-remote-empty'), {});
 state.width = 160;
 const dense = find(render(), 'machine-local');
-assertWrapped(dense, {blocked: '!2', working: '1', idle: '1', done: '✓ Finished 2'});
+assertWrapped(dense, {blocked: '!2', working: '1', idle: '1', done: '✓ 2'});
 assert(text(dense).includes('Ready') && text(dense).includes('This computer'));
 assert.equal(dense.source, 'Button');
 state.width = 268;
 state.agents[0].status = 'idle';
-assertBadges(find(render(), 'machine-local'), {blocked: '!2', working: '1', idle: '2', done: '✓ Finished 1'});
+assertBadges(find(render(), 'machine-local'), {blocked: '!2', working: '1', idle: '2', done: '✓ 1'});
 state.machines.reverse();
 const restarted = new Machines().render();
 for (const [row, glyph] of [[localRow, 'T'], [remoteRow, 'R'], [remoteNamedLocalRow, 'L']]) {
