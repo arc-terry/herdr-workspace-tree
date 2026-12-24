@@ -133,4 +133,33 @@ for (const [row, glyph] of [[localRow, 'T'], [remoteRow, 'R'], [remoteNamedLocal
   assert.match(fill, /^#[0-9a-f]{6}$/i);
   assert.equal(avatarFill(find(restarted, row.rowId), glyph), fill, 'machine colors survive reordering and restart');
 }
-console.log('PASS: Machines preserves availability and selection alongside stable avatars and totals');
+state.runs = [];
+const populated = state.spaces;
+const empty = state.machines.find(m => m.name === 'empty');
+for (const narrow of [false, true]) {
+  state.narrow = narrow;
+  state.spaces = populated;
+  for (const id of ['local', 'remote-remote', 'remote-loading', 'remote-away']) assert(!find(render(), `machine-new-${id}`));
+  state.spaces = [];
+  const memory = state.storage['machines.last-space'];
+  for (const [id, machine] of [['local',''], ['remote-local','local'], ['remote-empty','empty']]) {
+    const tree = render();
+    assert.equal(find(tree, `machine-${id}`).onClick, null);
+    const button = find(tree, `machine-new-${id}`);
+    assert(button, 'a ready empty machine has a separate first-Space action');
+    assert.equal(button.source, 'Button');
+    assert(label(button).includes(machine || 'This computer'));
+    assert(button.calls.some(([key]) => key === 'focus'));
+    click(button);
+    assert.deepEqual(state.runs.splice(0), [['space.new',{machine}]]);
+  }
+  assert.equal(state.storage['machines.last-space'], memory);
+  const stale = find(render(), 'machine-new-remote-empty');
+  empty.layout = 'loading';
+  click(stale);
+  empty.layout = 'ready';
+  state.spaces = [{id:'new', machine:'empty'}];
+  click(stale);
+  assert.deepEqual(state.runs, [], 'stale first-Space button cannot target a loading or now populated host');
+}
+console.log('PASS: Machines preserves availability, selection and totals with separate first-Space creation');

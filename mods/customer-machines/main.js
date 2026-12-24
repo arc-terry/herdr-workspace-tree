@@ -117,7 +117,8 @@ export default class Machines extends View {
       const saved = remembered[keyFor(name)];
       const target = machine.layout === "ready" ? candidates.find(space => space.id === saved) ?? candidates[0] : null;
       const state = machine.layout === "loading" ? "Loading" : machine.layout === "ready" ? target ? "Ready" : "No spaces" : "Unavailable";
-      const rowId = name === null ? "machine-local" : `machine-remote-${name}`;
+      const key = name === null ? 'local' : `remote-${name}`;
+      const rowId = `machine-${key}`;
       const selected = (active?.machine ?? null) === name;
       const wrap = wrapBadges(counts, width);
       const identity = el => el
@@ -141,7 +142,18 @@ export default class Machines extends View {
         localStorage.setItem("machines.last-space", JSON.stringify(remembered));
         run("space.select", { id: target.id });
       });
-      return item;
+      if (machine.layout !== 'ready' || candidates.length) return item;
+      const hint = `New Space on ${label}`;
+      const add = Button.new(`machine-new-${key}`).flex().size(24).flex_none().items_center().justify_center()
+        .rounded(6).cursor_pointer().hover(s => s.bg(t.hover)).focus(s => s.bg(t.selected))
+        .tooltip(hint).accessibility_label(hint).text_color(t.foreground).child('+')
+        .on_click(() => {
+          if (machines().some(m => (m.name ?? null) === name && m.layout === 'ready') && !spaces().some(s => sameMachine(s, name))) {
+            run('space.new', {machine: name ?? ''});
+          }
+        });
+      return compact ? v_flex().flex_none().child(item).child(add.self_center())
+        : h_flex().flex_none().items_center().child(item.flex_1().min_w(0)).child(add);
     };
 
     return v_flex()
