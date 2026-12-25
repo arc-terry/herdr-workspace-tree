@@ -53,7 +53,7 @@ Uninstall from the same target:
 HERDR_APP_HOME="$target" ./customer-layout/uninstall.sh
 ```
 
-For an upgrade from the old agents-only or five-mod package, first select `main`, run the newly extracted `uninstall.sh` against the old install, then run `install.sh` against the same home. Resolve any preserved-file collisions manually. After installation, choose `Spaces Tree` in **Settings → Look → Layout** (not Theme). The package intentionally does not run `herdr-app`, `layout.switch`, or `sync-dev.sh`.
+For an upgrade from v0.10.0 or an earlier packaged install (including the agents-only and five-mod packages), first select `main`, run the newly extracted `uninstall.sh` against the old install, then run `install.sh` against the same home. Resolve any preserved-file collisions manually. After installation, choose `Spaces Tree` in **Settings → Look → Layout** (not Theme). The package intentionally does not run `herdr-app`, `layout.switch`, or `sync-dev.sh`.
 
 ## Validation scope and limit
 
