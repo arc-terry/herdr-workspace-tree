@@ -25,12 +25,13 @@ safe_path() {
 
 PACKAGE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 . "$PACKAGE/inventory.sh"
+files_mods='customer-agents customer-machines customer-spaces customer-tabs customer-files-window customer-files'
 previous_customer_mods='customer-agents customer-machines customer-tabs customer-files-window customer-files'
 
 valid_dir() {
   case "$1" in
     layouts|mods) return 0 ;;
-    mods/*) for mod in $customer_mods; do [ "$1" != "mods/$mod" ] || return 0; done ;;
+    mods/*) for mod in $installed_mods; do [ "$1" != "mods/$mod" ] || return 0; done ;;
   esac
   return 1
 }
@@ -40,24 +41,29 @@ safe_path "$APP_HOME"
 for record_file in files dirs; do
   [ -f "$RECORD/$record_file" ] && [ -f "$RECORD/$record_file.cksum" ] || fail "install record is incomplete; preserving files"
   [ ! -L "$RECORD/$record_file" ] && [ ! -L "$RECORD/$record_file.cksum" ] || fail "install record is symlinked; preserving files"
-  set -- $(cksum "$RECORD/$record_file")
+  set -- $(cksum < "$RECORD/$record_file")
   read -r recorded_sum recorded_size extra < "$RECORD/$record_file.cksum" || fail "install record checksum is unreadable; preserving files"
-  [ -z "${extra:-}" ] && [ "$#" -eq 3 ] && [ "$1" = "$recorded_sum" ] && [ "$2" = "$recorded_size" ] || fail "install record was changed; preserving files"
+  [ -z "${extra:-}" ] && [ "$#" -eq 2 ] && [ "$1" = "$recorded_sum" ] && [ "$2" = "$recorded_size" ] || fail "install record was changed; preserving files"
 done
 
-# Old package records used spaces, before layout paths could contain spaces.
-legacy_layout_files() {
-  printf '%s\n' layouts/customer.json
-  for mod do
-    printf 'mods/%s\n' "$mod/main.js" "$mod/mod.json"
+# Match complete historical inventories, never a mix of current and retired paths.
+record_mods() {
+  if [ "$paths" = "$(layout_files $customer_mods)" ]; then
+    printf '%s\n' "$customer_mods"
+    return
+  fi
+  case $(printf '%s\n' "$paths" | head -n 1) in
+    layouts/spaces-tree.json|layouts/customer.json|'layouts/Spaces Tree.json') ;;
+    *) return 1 ;;
+  esac
+  old_files=$(printf '%s\n' "$paths" | tail -n +2)
+  for mods in "$files_mods" "$previous_customer_mods" customer-agents; do
+    if [ "$old_files" = "$(layout_files $mods | tail -n +2)" ]; then
+      printf '%s\n' "$mods"
+      return
+    fi
   done
-}
-
-transient_layout_files() {
-  printf '%s\n' 'layouts/Spaces Tree.json'
-  for mod do
-    printf 'mods/%s\n' "$mod/main.js" "$mod/mod.json"
-  done
+  return 1
 }
 
 # Accept the original agents-only installation too. Validate before deleting anything.
@@ -69,7 +75,7 @@ elif paths=$(awk 'NF != 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ {exit 1} {prin
 else
   fail 'invalid install record'
 fi
-[ "$paths" = "$(layout_files $customer_mods)" ] || [ "$paths" = "$(layout_files $previous_customer_mods)" ] || [ "$paths" = "$(layout_files customer-agents)" ] || [ "$paths" = "$(legacy_layout_files $customer_mods)" ] || [ "$paths" = "$(legacy_layout_files $previous_customer_mods)" ] || [ "$paths" = "$(legacy_layout_files customer-agents)" ] || [ "$paths" = "$(transient_layout_files $customer_mods)" ] || [ "$paths" = "$(transient_layout_files $previous_customer_mods)" ] || [ "$paths" = "$(transient_layout_files customer-agents)" ] || fail 'unexpected installed files; preserving files'
+installed_mods=$(record_mods) || fail 'unexpected installed files; preserving files'
 while IFS="$record_ifs" read -r file expected_sum expected_size; do
   safe_path "$APP_HOME/$(dirname -- "$file")"
 done < "$RECORD/files"
@@ -80,7 +86,7 @@ done < "$RECORD/dirs"
 while IFS="$record_ifs" read -r path expected_sum expected_size; do
   target="$APP_HOME/$path"
   if [ -f "$target" ] && [ ! -L "$target" ]; then
-    set -- $(cksum "$target")
+    set -- $(cksum < "$target")
     if [ "$1" = "$expected_sum" ] && [ "$2" = "$expected_size" ]; then
       rm "$target"
     else

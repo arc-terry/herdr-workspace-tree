@@ -5,7 +5,7 @@ Run commands from the checkout you want to test. If you use Git worktrees, open 
 ## 1. Edit the source
 
 - Change [`layouts/spaces-tree.json`](layouts/spaces-tree.json) to adjust the position or size of a panel.
-- Change [`mods/customer-agents/`](mods/customer-agents/) for the Workspace sidebar or [`mods/customer-tabs/`](mods/customer-tabs/) for the top bar. The floating Files browser is in [`mods/customer-files/`](mods/customer-files/); its draggable header and close button are in [`mods/customer-files-window/`](mods/customer-files-window/).
+- Change [`mods/customer-agents/`](mods/customer-agents/) for the Workspace sidebar or [`mods/customer-tabs/`](mods/customer-tabs/) for the top bar. The floating graph, draggable header and close button are in [`mods/customer-git-graph/`](mods/customer-git-graph/). Use synthetic Git repositories for tests.
 - Add or update the matching test in [`tests/`](tests/). For example, after changing Workspace rows, run `node tests/custom-tree.test.mjs` with Node 24. See [maintainer notes](docs/maintaining.md) for the full suite and prerequisites.
 
 Edit the tracked files, not their generated copies in `.herdr-dev/` or `dist/`. No package install is needed to preview a change.

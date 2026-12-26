@@ -7,7 +7,9 @@ mods/customer-spaces/main.js
 mods/customer-spaces/mod.json
 mods/customer-tabs/main.js
 mods/customer-tabs/mod.json
-mods/customer-files-window/main.js
-mods/customer-files-window/mod.json
-mods/customer-files/main.js
-mods/customer-files/mod.json
+mods/customer-git-graph/main.js
+mods/customer-git-graph/mod.json
+mods/customer-git-graph/graph.svg
+mods/customer-git-graph/lanes.js
+mods/customer-git-graph/LICENSE
+mods/customer-git-graph/LICENSE-lucide.txt

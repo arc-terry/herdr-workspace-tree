@@ -1,8 +1,8 @@
 # Spaces Tree
 
-A Herdr Desktop layout for switching between agents and shells without losing the context of their space, tab, or folder. The left tree stays visible while you browse files in a floating window over the terminal.
+A Herdr Desktop layout for switching between agents and shells without losing the context of their space, tab, or folder. The left tree stays visible while you view commit history in a floating window over the terminal.
 
-![Customer Workspace showing the Atlas demo project and floating Files](preview.png)
+![Customer Workspace showing the Atlas demo project and floating Git Graph](preview.png)
 
 ## What you see
 
@@ -20,31 +20,29 @@ Forest follows the selected Space. **Mode ▾** offers **Machine** (the default)
 - Wide Machines and Spaces rows and real Forest Space headings (even folded) show nonzero counts in order: blocked (`!`), working (spinner), idle (hollow circle) and a stationary muted green `✓ N` pill. Wrap counts onto a separate line when the row is too narrow, keeping availability and fold controls beside the name. Hover for the count and status, including how many results are unseen. Count agents once in the root agent’s Space, never shells. Use Herdr’s current `done` status, not completion history: restoring focus can mark a result seen.
 - Below each wide Space show only indented agent buttons that need a decision (`!`) or have an unseen result (`✓`), blocked first. Show full terminal address and a useful label. Use the same attribution as the counts, including kept children under their root even across Spaces. Listed status wins; unlisted child `error` is blocked and raw `done` is idle. Remove a row when its status clears, not on click. Count these rows for scrolling, never for Space indices. No attention rows below 160 px.
 - Clicking a terminal with a pane focuses it. A child without a pane opens in Herdr’s peek view. When focus moves to an in-scope terminal, unfold its Forest path and scroll to its exact row. Manually folding that path stays in effect on passive redraws. The compact rail follows focus only when it has a matching row. A pinned child is still drawn only once. Show working agents with a spinner, blocked agents with a needs-attention mark, done with a dot and idle with a ring. An unlisted child’s error counts as blocked and its done as idle. Below 160 px, customer Spaces and Forest both use their compact rails; Forest shows only the scoped agent rail, without headings or a Mode control.
-- **Files** toggles one keyed, nonmodal 520 × 640 window: the first top-bar click opens it and the second closes it. Its keyed host placement persists across restarts, while it stays closed until clicked again. Use a 36 px draggable header and an explicit **×** close button. Stop press propagation on the close control and browser body so browsing does not drag the window. Browse folders and read bounded, read-only previews; never resize the underlying terminal.
-- Leave **Changes** as the only child of the initially hidden 368 px dock. Its toolbar control respects Herdr’s enabled panels. Switching tabs or layouts must not rename anything to make labels match.
+- After the tabs show **+** and **Git Graph** only. No Files, Changes or right dock. Toggle a keyed, nonmodal 680 × 460 window without resizing the terminal. Herdr remembers its position, not its open state. Leave the 36 px header draggable and stop press propagation on **×**.
 
 ## Built from
 
-Use `layouts/spaces-tree.json` and these six sibling modules under `mods/`:
+Use `layouts/spaces-tree.json` and these five sibling modules under `mods/`:
 
 | Mod | Responsibility and host interfaces |
 |---|---|
 | `customer-machines` | Render local and remote `machines()` rows, aggregate `agents()` and live `terminals()` descendants across each machine’s Spaces, retain each machine’s active `spaces()` ID in local storage, and use `run("space.select", { id })` only for a ready host with a current Space. Offer `space.new` separately only for ready empty hosts. |
 | `customer-spaces` | Filter globally indexed `spaces()` by active machine and `machines()` readiness. Use `space.new` with `{machine: name ?? ''}`, preserve manual `space.move`, and derive counts and wide attention buttons from `agents()` and live `terminals()` with `panes()` for focus or `terminal.peek` for pane-less children; see `NOTICE.md` for source attribution. |
 | `customer-agents` | Scope `spaces()`, `panes()`, `agents()` and `terminals()` by the selected machine or Space; persist the mode in local storage and use `machines()` for layout availability. Use `focused()` for selection, `run()` for navigation, pin, peek and sidebar sizing, local fold/status state, and `ScrollHandle` to reveal the active host path. |
-| `customer-tabs` | Draw the tabs and toolbar. Use keyed `openOverlay()` / `closeOverlay()` plus shared open state for Files, and layout show/select/hide commands for Changes. |
-| `customer-files-window` | Draw the Files header, reuse the shipped file icon, and close **×** with `closeOverlay(props().overlay)` while clearing the shared open state. |
-| `customer-files` | Render the focused folder; list it with `sh` or PowerShell and annotate entries with read-only Git commands via `exec`. Use `readTextFile` for previews and `watchFolder` for local changes. Remote operations target the selected machine. |
+| `customer-tabs` | Draw tabs and toggle a keyed `customer-git-graph` window via `openOverlay()` / `closeOverlay()` and shared open state. |
+| `customer-git-graph` | Check `focused()` and active local Space before `exec`. Draw committed lanes, labels and subjects. Close via `closeOverlay(props().overlay)` and clear shared open state. Include the lane module, icon and both licenses. |
 
-Reuse the shipped `workspace-chrome`, `pane`, `workspace-status` and `changes` blocks, and shipped icon assets. Do not copy them or overwrite the shipped `main` layout; package `customer-spaces` as the attributed maintained replacement while leaving the host's native `spaces` module untouched and unbundled. The checked-in layout and runtime mod files are sufficient for the gallery entry; the optional local installer records ownership for uninstall.
+Reuse the shipped `workspace-chrome`, `pane` and `workspace-status` blocks, and shipped icon assets. Do not copy them or overwrite the shipped `main` layout; package `customer-spaces` as the attributed maintained replacement while leaving the host's native `spaces` module untouched and unbundled. The checked-in layout and runtime mod files are sufficient for the gallery entry; the optional local installer records ownership for uninstall.
 
 ## Watch out
 
-Files reads outside the mod directory by design: it shows the focused terminal’s folder, including on a remote machine. It limits listings to 500 entries per folder and 5,000 total, and truncates long text previews. The floating window moves and retains its dropped position but does not resize until the separate native capability is available. The top tab bar can show a program’s live title while the sidebar shows the stored tab name; this is intentional.
+Require `/usr/bin/env` and system Git with `--no-lazy-fetch`. Read up to 300 commits with local `git log` when the window opens or the focused folder changes. Include locally stored remote-tracking refs, never remote execution, network access, an updater, mutations, diffs or a fallback folder. The top tab bar can show a program’s live title while the sidebar shows the stored tab name; this is intentional.
 
 ## Done when
 
-1. In a disposable Herdr home, the `Spaces Tree` layout loads with Machines above customer Spaces above Forest and `herdr-app check` passes for all six customer mods. Check the matching Space avatars and counts, machine totals and availability, and the unseen-result tooltip before and after Herdr acknowledges a result.
+1. In a disposable Herdr home, the `Spaces Tree` layout loads with Machines above customer Spaces above Forest and `herdr-app check` passes for all five customer mods. Check the matching Space avatars and counts, machine totals and availability, and the unseen-result tooltip before and after Herdr acknowledges a result.
 2. Switch machines and check the scoped list at both widths, including global rail numbers. Test both creation buttons, reorder a linked worktree independently, and verify blocked and unseen rows focus or peek and follow native status changes. In Machine mode, select a different Space from customer Spaces: its Forest path expands, other Forest spaces collapse, and the path scrolls into view. Fold a parent: its child disappears, its sibling shell stays visible. A shell changing folder updates only its own folder suffix. Switch to Space mode using the keyboard, select different local and disposable remote Spaces, and confirm only the active Space is shown and named. Confirm the mode survives restart and unassigned same-machine shells are hidden only in Space mode.
-3. Click Files to open it and again to close it. Read a file, move the window, reopen it after restart to confirm its position returns, and confirm the terminal beneath kept its size. Changes still docks when enabled.
+3. Toggle Git Graph, check merge lanes and labels in a synthetic repository, change focus to an empty repo and check stale history clears. Move the window, close with **×**, reopen after restart and verify position and unchanged terminal size.
 4. Uninstall the archive in the disposable home: installed layout and unchanged mod sources disappear; pre-existing files and user edits survive.

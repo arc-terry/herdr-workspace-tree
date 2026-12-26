@@ -40,6 +40,8 @@ function el() {
     if (key in node) return node[key];
     return (...args) => {
       if (key === 'id') node.idValue = args[0];
+      if (key === 'min_w') node.minimum = args[0];
+      if (key === 'overflow_x_scrollbar') node.scrollX = true;
       if (key === 'child') node.items.push(args[0]);
       if (key === 'children') node.items.push(...args[0]);
       if (key === 'on_click') node.click = args[0];
@@ -94,8 +96,14 @@ for (const {args, options} of calls) {
   assert.equal(options.on, undefined);
   assert(args.includes('--no-lazy-fetch') && args.includes('GIT_ALLOW_PROTOCOL=') && args.includes('log'));
 }
+// An octopus merge can fill the entire window with lanes alone.
+const { layoutLanes } = await import('../mods/customer-git-graph/lanes.js');
+const commits = [{ hash: 'tip', parents: Array.from({length: 42}, (_, i) => String(i)), labels: [], subject: 'Wide merge' }];
+view.read.graph = { commits, ...layoutLanes(commits) };
+const scroller = render().find(n => n.scrollX === true);
+assert(scroller && scroller.items[0].minimum >= 42 * 16 + 180, 'wide lanes must leave scrollable room for the subject');
 space.machine = 'remote';
-assert(!text().includes('Merge'), 'clear graph on remote focus');
+assert(!text().includes('Wide merge'), 'clear graph on remote focus');
 const find = id => render().find(n => n.idValue === id);
 assert.equal(find('graph-title').down, null);
 const close = find('graph-close');

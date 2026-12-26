@@ -1,6 +1,6 @@
 # Maintaining Customer Workspace
 
-The repo root is the gallery entry; there is no separate export repo. Keep `Spaces Tree` and its six runtime mod IDs stable for existing installations. `package/inventory.sh` and `package/manifest.txt` must agree with the actual runtime dependencies. The installer is optional; the implementation lives in `layouts/` and `mods/`, not in `dist/`.
+The repo root is the gallery entry; there is no separate export repo. Keep `Spaces Tree` and its five runtime mod IDs stable for existing installations. `package/inventory.sh` and `package/manifest.txt` must agree with the actual runtime dependencies. The installer is optional; the implementation lives in `layouts/` and `mods/`, not in `dist/`.
 
 ## Verify from a clean checkout
 
@@ -16,7 +16,7 @@ Use Herdr Desktop (`herdr-app` and `hc`), Node 24, Python 3 and the shell tools 
 
 The package test builds the archive, installs into a fresh temporary app home, runs Herdr’s mod checks, uninstalls, and compares original paths, contents and symlinks. For a live check, run `./scripts/dev.sh`, select `Spaces Tree`, and run `HERDR_APP_HOME="$PWD/.herdr-dev" herdr-app status` from another shell in the same checkout. Always set the app home explicitly, including for `scripts/check-mod.sh`: its `status` and `shot` commands inherit the caller’s environment. Use `sync-dev.sh` only in a disposable home; name collisions there can overwrite assets. Never operate an unrelated live terminal just because it appears in the dev window.
 
-Mod checks may warn about a stranded timer; they don’t exercise every later UI interaction. Files can move but not resize on the tested Herdr host. The project uses the user’s theme; the sync script still supports a future `themes/` directory, but the package contains no themes.
+Mod checks may warn about a stranded timer; they don’t exercise every later UI interaction. Git Graph needs `/usr/bin/env` and system Git with `--no-lazy-fetch`. Test only against synthetic repositories. The project uses the user’s theme; the sync script still supports a future `themes/` directory, but the package contains no themes.
 
 ### Disposable live release check
 
@@ -49,8 +49,8 @@ Before `v1.0.0`, use PATCH for backward-compatible fixes or documentation change
 Tag only a clean, reviewed release commit after:
 
 1. the full automated suite above;
-2. a disposable-home package build, install, all six `herdr-app check` calls, and uninstall/preservation check;
-3. a live smoke test in a disposable Herdr environment covering layout selection, Spaces/Forest navigation and folds, Files opening once/moving/closing, and Changes docking; and
+2. a disposable-home package build, install, all five `herdr-app check` calls, and uninstall/preservation check;
+3. a live smoke test in a disposable Herdr environment covering layout selection, Spaces/Forest navigation and folds, and Git Graph toggling, moving and following local focus without resizing terminals; and
 4. a release-note record of the exact `herdr-app --version`, `hc --version` when used, OS/architecture, and test date.
 
 A tested host version is a known-good observation, not an implied supported range or minimum. State a minimum only after testing that minimum. Keep release notes concise:
@@ -58,7 +58,7 @@ A tested host version is a known-good observation, not an implied supported rang
 ```md
 ## v0.1.0 — initial public Spaces Tree layout
 
-- Adds the Spaces + Forest layout, floating Files, and safe local install/uninstall.
+- Adds the Spaces + Forest layout, floating Git Graph, and safe local install/uninstall.
 - Tested with: Herdr Desktop <exact `herdr-app --version`>; hc <exact version if used>; <OS/architecture>; <date>.
 - Validation: full suite; disposable-home package/install/check/uninstall; live smoke test.
 - Upgrade: select another layout, uninstall any prior package, then install. Edited files are preserved and can require manual collision resolution.

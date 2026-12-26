@@ -30,12 +30,12 @@ async function history(cwd) {
   return { commits, ...layoutLanes(commits) };
 }
 
-const HEIGHT = 26;
+const HEIGHT = 26, LANE = 16;
 function graphRow(graph, i, t) {
   const { lane, segments } = graph.rows[i], { labels, subject } = graph.commits[i];
   const colors = [t.ansi4, t.ansi2, t.ansi5, t.ansi3, t.ansi6, t.ansi1];
   const color = j => colors[j % colors.length] ?? t.accent;
-  const x = j => 9 + j * 16;
+  const x = j => 9 + j * LANE;
   const paths = segments.map(([a, start, b, end, c]) => {
     const y = start * HEIGHT, bottom = end * HEIGHT, mid = (y + bottom) / 2;
     const p = PathBuilder.stroke(1.5).move_to(x(a), y);
@@ -45,7 +45,7 @@ function graphRow(graph, i, t) {
   return h_flex().h(HEIGHT).px(8).gap(6).items_center().text_size(12).overflow_hidden()
     .child(div().relative().flex_none().w(x(graph.width)).h(HEIGHT).children(paths)
       .child(div().absolute().left(x(lane) - 4).top(HEIGHT / 2 - 4).size(8).rounded(4).bg(color(lane))))
-    .children(labels.map(label => div().flex_none().rounded(4).px(5).bg(t.selected).text_color(t.foreground).child(label)))
+    .children(labels.length ? [div().flex_none().max_w(230).truncate().rounded(4).px(5).bg(t.selected).text_color(t.foreground).child(labels.join(", "))] : [])
     .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(subject));
 }
 
@@ -71,9 +71,10 @@ export default class GitGraph extends View {
         .child(div().id("graph-close").p(4).rounded(5).text_color(t.muted).cursor_pointer().hover(el => el.bg(t.hover).text_color(t.foreground))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click(() => { setShared("customer-graph-open", false); closeOverlay(overlay); }).child("×")))
-      .child(graph?.commits.length ? div().flex_1().min_h(0).child(
-        v_virtual_list("commit-history", graph.commits.length, HEIGHT, i => graph.commits[i].hash,
-          range => graph.rows.slice(range.start, range.end).map((_, j) => graphRow(graph, range.start + j, t))).size_full())
+      .child(graph?.commits.length ? div().id("graph-scroll").flex_1().min_h(0).overflow_x_scrollbar()
+        .child(div().w_full().min_w(graph.width * LANE + 460).h_full().child(
+          v_virtual_list("commit-history", graph.commits.length, HEIGHT, i => graph.commits[i].hash,
+            range => graph.rows.slice(range.start, range.end).map((_, j) => graphRow(graph, range.start + j, t))).size_full()))
         : div().p(12).text_color(t.muted).child(message));
   }
 }

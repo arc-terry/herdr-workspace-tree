@@ -82,7 +82,9 @@ customer-layout/manifest.txt
 customer-layout/mods/
 customer-layout/uninstall.sh
 EOF
-mods='customer-agents customer-machines customer-spaces customer-tabs customer-files-window customer-files'
+mods='customer-agents customer-machines customer-spaces customer-tabs customer-git-graph'
+graph_files='graph.svg lanes.js LICENSE LICENSE-lucide.txt'
+printf 'customer-layout/mods/customer-git-graph/%s\n' $graph_files >> "$TMP/expected-archive"
 for mod in $mods; do
   printf 'customer-layout/mods/%s\n' "$mod/" "$mod/main.js" "$mod/mod.json" >> "$TMP/expected-archive"
 done
@@ -106,6 +108,9 @@ import sys
 assert json.load(open(sys.argv[1]))["title"] == "Spaces Tree"
 PY
 cmp -s "$ROOT/layouts/spaces-tree.json" "$roundtrip/layouts/spaces-tree.json" || fail "installed layout differs from package source"
+for asset in $graph_files; do
+  cmp "$ROOT/mods/customer-git-graph/$asset" "$roundtrip/mods/customer-git-graph/$asset"
+done
 for mod in $mods; do
   cmp "$ROOT/mods/$mod/main.js" "$roundtrip/mods/$mod/main.js"
   cmp "$ROOT/mods/$mod/mod.json" "$roundtrip/mods/$mod/mod.json"
@@ -113,13 +118,47 @@ for mod in $mods; do
 done
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/uninstall.sh"
 snapshot "$roundtrip" > "$TMP/roundtrip.after"
-grep -Ev '^(dir ./mods/customer-(agents|machines|spaces|tabs|files-window|files)$|file ./mods/customer-(agents|machines|spaces|tabs|files-window|files)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
+grep -Ev '^(dir ./mods/customer-(agents|machines|spaces|tabs|git-graph)$|file ./mods/customer-(agents|machines|spaces|tabs|git-graph)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
 cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip changed original paths, bytes, or links outside Herdr-generated mod state"
 [ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
 
+# Recreate pre-Graph packages without depending on Git history or shipping retired code.
+old_package() {
+  old=$(extract_package "$1")
+  for mod in customer-files-window customer-files; do
+    mkdir "$old/mods/$mod"
+    printf '// retired\n' > "$old/mods/$mod/main.js"
+    printf '{}\n' > "$old/mods/$mod/mod.json"
+  done
+  printf "customer_mods='customer-agents customer-machines customer-spaces customer-tabs customer-files-window customer-files'\n" > "$old/inventory.sh"
+  cat >> "$old/inventory.sh" <<'EOF'
+layout_files() {
+  printf '%s\n' layouts/spaces-tree.json
+  for mod do printf 'mods/%s\n' "$mod/main.js" "$mod/mod.json"; done
+}
+EOF
+  . "$old/inventory.sh"
+  layout_files $customer_mods > "$old/manifest.txt"
+  printf '%s\n' "$old"
+}
+
+previous="$TMP/previous/Application Support/herdr"
+seed_home "$previous"
+old=$(old_package "$TMP/previous/extract")
+HERDR_APP_HOME="$previous" "$old/install.sh"
+printf '// edited\n' >> "$previous/mods/customer-files/main.js"
+if HERDR_APP_HOME="$previous" "$package/install.sh"; then fail 'overwrote prior installation'; fi
+HERDR_APP_HOME="$previous" "$package/uninstall.sh"
+[ ! -e "$previous/mods/customer-files-window" ] || fail 'kept unchanged retired mod'
+[ ! -e "$previous/mods/customer-files/mod.json" ] || fail 'kept retired metadata'
+HERDR_APP_HOME="$previous" "$package/install.sh"
+[ -f "$previous/mods/customer-git-graph/lanes.js" ] || fail 'missing lanes after upgrade'
+HERDR_APP_HOME="$previous" "$package/uninstall.sh"
+grep -q '// edited' "$previous/mods/customer-files/main.js" || fail 'lost retired user edit'
+
 legacy="$TMP/legacy/app-home"
 seed_home "$legacy"
-package=$(extract_package "$TMP/legacy/extract")
+package=$(old_package "$TMP/legacy/extract")
 rm -rf "$package/mods/customer-spaces"
 mv "$package/layouts/spaces-tree.json" "$package/layouts/customer.json"
 python3 - "$package/inventory.sh" "$package/manifest.txt" <<'PY'
@@ -148,7 +187,7 @@ HOME="$TMP/legacy/fake-home" HERDR_APP_HOME="$legacy" "$package/uninstall.sh"
 
 transient="$TMP/transient/app-home"
 seed_home "$transient"
-package=$(extract_package "$TMP/transient/extract")
+package=$(old_package "$TMP/transient/extract")
 mv "$package/layouts/spaces-tree.json" "$package/layouts/Spaces Tree.json"
 python3 - "$package/inventory.sh" "$package/manifest.txt" <<'PY'
 import pathlib
