@@ -1,4 +1,4 @@
-// Adapted from Herdr's Tabs mod: open Files as a floating window and keep Changes docked.
+// Adapted from Herdr's Tabs mod: toggle a floating Git Graph instead of docked panels.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, closeOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
@@ -24,24 +24,13 @@ function label(tab, lead) {
   return (tab.name === prog || !tab.named) && telling ? live : base;
 }
 
-const FILES_OPEN = "customer-files-open";
-
-const filesWindow = {
-  id: "customer-files-overlay",
-  type: "column",
-  children: [
-    { id: "customer-files-titlebar", type: "block", size: { px: 36 }, content: { mod: "customer-files-window" } },
-    { id: "customer-files-body", type: "block", content: { mod: "customer-files" } },
-  ],
-};
+const GRAPH_OPEN = "customer-graph-open";
 
 export default class CustomerTabs extends View {
   init() {
-    this.filesOverlay = null;
+    this.graphOverlay = null;
     this.pressed = null;
     this.scroll = ScrollHandle.new();
-    try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
-    if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
   }
 
@@ -62,40 +51,14 @@ export default class CustomerTabs extends View {
     run(e.delta.y > 0 ? "tab.prev" : "tab.next");
   }
 
-  syncPanel(space, panel, body, enabled) {
-    if (!space || !panel) return;
-    const now = panel.hidden ? null : body?.active ?? null;
-    if (space.id !== this.space) {
-      const first = this.space === undefined;
-      this.space = space.id; this.pending = null;
-      if (!(first && !(space.id in this.panels))) {
-        const stored = this.panels[space.id] ?? null, want = enabled.includes(stored) ? stored : null;
-        if (want !== now) {
-          this.pending = { want, until: Date.now() + 1000 };
-          if (want) { run("layout.select", { stack: "panel-body", child: want }); run("layout.show", { id: "panel" }); }
-          else run("layout.hide", { id: "panel" });
-          return;
-        }
-      }
+  toggleGraph() {
+    if (shared(GRAPH_OPEN) && this.graphOverlay) {
+      closeOverlay(this.graphOverlay);
+      this.graphOverlay = null;
+    } else {
+      this.graphOverlay = openOverlay({ mod: "customer-git-graph", kind: "window", key: "customer-git-graph", width: 680, height: 460 });
     }
-    if (this.pending) {
-      if (this.pending.want !== now && Date.now() < this.pending.until) return;
-      this.pending = null;
-    }
-    if (this.panels[space.id] === now) return;
-    this.panels[space.id] = now;
-    localStorage.setItem("panels", JSON.stringify(this.panels));
-  }
-
-  openFiles() {
-    if (shared(FILES_OPEN) && this.filesOverlay) {
-      closeOverlay(this.filesOverlay);
-      this.filesOverlay = null;
-      setShared(FILES_OPEN, false);
-      return;
-    }
-    this.filesOverlay = openOverlay({ layout: filesWindow, kind: "window", key: "customer-files-window", width: 520, height: 640 });
-    setShared(FILES_OPEN, true);
+    setShared(GRAPH_OPEN, Boolean(this.graphOverlay));
   }
 
   render() {
@@ -137,22 +100,9 @@ export default class CustomerTabs extends View {
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
-    const panel = find(root, "panel"), body = find(root, "panel-body");
-    const enabled = (shared("workspace.panels") ?? ["files", "changes"]).filter(id => id === "changes");
-    this.syncPanel(space, panel, body, enabled);
-    const changesButton = () => {
-      const on = panel && !panel.hidden && body?.active === "changes";
-      return h_flex().id("panel-changes").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
-        .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
-        .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
-        .on_click(() => {
-          if (on) run("layout.hide", { id: "panel" });
-          else { run("layout.select", { stack: "panel-body", child: "changes" }); run("layout.show", { id: "panel" }); }
-        }).child(svg("mods/changes/changes.svg").size(14)).child("Changes");
-    };
-    const filesButton = h_flex().id("panel-files").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
-      .text_size(12).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", stop)
-      .on_click(() => this.openFiles()).child(svg("mods/files/file.svg").size(14)).child("Files");
+    const graphButton = h_flex().id("git-graph").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+      .text_size(12).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", stop)
+      .on_click(() => this.toggleGraph()).child(svg("mods/customer-git-graph/graph.svg").size(14)).child("Git Graph");
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
@@ -160,8 +110,7 @@ export default class CustomerTabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
-      .child(filesButton)
-      .when(enabled.includes("changes"), el => el.child(changesButton()))
+      .child(graphButton)
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));

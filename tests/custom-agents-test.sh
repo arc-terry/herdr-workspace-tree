@@ -50,10 +50,8 @@ for child in children[1:]:
 assert find(layout, "brand")["content"] == {"mod": "workspace-chrome"}
 assert find(layout, "sidebar-footer")["content"]["mod"] == "workspace-chrome"
 assert find(layout, "tabs")["content"] == {"mod": "customer-tabs"}
-panel_body = find(layout, "panel-body")
-assert [child["id"] for child in panel_body["children"]] == ["changes"]
-assert panel_body["children"][0]["content"] == {"mod": "changes"}
-assert "customer-panel" not in set(values(layout))
+assert [child["id"] for child in find(layout, "work-body")["children"]] == ["main"]
+assert not {"customer-panel", "panel", "panel-body", "changes", "files"}.intersection(values(layout))
 PY
 HERDR_APP_HOME="$TMP/home" herdr-app check "$TMP/home/mods/customer-machines"
 HERDR_APP_HOME="$TMP/home" herdr-app check "$TMP/home/mods/customer-spaces"

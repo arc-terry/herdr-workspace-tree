@@ -1,4 +1,4 @@
-// Customer top bar opens Files in one keyed window and leaves Changes docked.
+// The toolbar never selects or resizes a dock.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
@@ -11,7 +11,7 @@ const host = {
     const index = state.overlays.findIndex((current) => current.key === spec.key);
     if (index >= 0) state.overlays[index] = spec;
     else state.overlays.push(spec);
-    return 'files-overlay';
+    return 'graph-overlay';
   },
   closeOverlay(id) { state.closed.push(id); },
   theme: () => ({ chrome: 'chrome', border: 'border', dim: 'dim', foreground: 'foreground', hover: 'hover', selected: 'selected', raised: 'raised' }),
@@ -55,29 +55,25 @@ function find(node, rowId) {
 function click(node) { node.onClick?.(null, { stop_propagation() {} }); }
 
 const render = () => view.render();
-const files = find(render(), 'panel-files');
-assert(files, 'Files button is present');
-click(files);
-assert.deepEqual(state.runs, [], 'Files does not select or show the docked panel');
-assert.equal(state.overlays.length, 1, 'Files has one active keyed window');
+assert.deepEqual(render().items.map(item => item.rowId), ['tab-scroll', 'tab-new', 'git-graph']);
+const toggle = () => click(find(render(), 'git-graph'));
+toggle();
 const first = state.overlays[0];
-assert.deepEqual({ kind: first.kind, key: first.key, width: first.width, height: first.height }, { kind: 'window', key: 'customer-files-window', width: 520, height: 640 });
-assert.equal(first.keep, undefined, 'Files does not reopen automatically after restart');
-assert.deepEqual(first.layout.children.map((block) => block.content.mod), ['customer-files-window', 'customer-files']);
-assert.equal(state.shared['customer-files-open'], true, 'opening Files marks it open');
-click(find(render(), 'panel-files'));
-assert.deepEqual(state.closed, ['files-overlay'], 'second Files click closes the opened window');
-assert.equal(state.shared['customer-files-open'], false, 'second Files click clears the open state');
-assert.equal(state.overlays.length, 1, 'second click does not replace the keyed window');
-
-click(find(render(), 'panel-files'));
-const reloaded = new CustomerTabs();
-reloaded.init();
-click(find(reloaded.render(), 'panel-files'));
-assert.deepEqual(state.closed, ['files-overlay'], 'a reloaded toolbar does not close an unknown overlay ID');
-assert.equal(state.shared['customer-files-open'], true, 'a reloaded toolbar replaces the keyed window as open');
-
-state.runs.length = 0;
-click(find(render(), 'panel-changes'));
-assert.deepEqual(state.runs, [['layout.select', { stack: 'panel-body', child: 'changes' }], ['layout.show', { id: 'panel' }]]);
-console.log('PASS: customer top bar opens keyed Files window and keeps Changes docked');
+assert.equal(first.kind, 'window');
+assert.equal(first.mod, 'customer-git-graph');
+assert(first.key && !first.keep);
+assert.equal(state.shared['customer-graph-open'], true);
+toggle();
+assert.deepEqual(state.closed, ['graph-overlay']);
+assert.equal(state.shared['customer-graph-open'], false);
+toggle();
+state.shared['customer-graph-open'] = false; // closed from its title bar
+const previous = state.overlays[0];
+toggle();
+assert.notEqual(previous, state.overlays[0]);
+assert.equal(state.overlays.length, 1);
+assert.deepEqual(state.closed, ['graph-overlay']);
+assert.deepEqual(state.runs, []);
+click(find(render(), 'tab-new'));
+assert.equal(state.overlays.at(-1).mod, 'new-menu');
+console.log('PASS: + and keyed Git Graph toggle without layout commands');
