@@ -4,7 +4,7 @@ Navigate Machines, Spaces, and the Forest tab/agent/shell tree from one sidebar.
 
 ![Spaces Tree with a floating Git Graph showing merges in the Atlas demo project](preview.png)
 
-See the [v0.11.0 release notes](docs/releases/v0.11.0.md) for machine-scoped Spaces, shortcuts to agents that need attention, and how to upgrade.
+See the [v0.12.0 release notes](docs/releases/v0.12.0.md) for the floating Git Graph, its Git requirements, and how to upgrade from the Files and Changes layout.
 
 ## Install
 
