@@ -30,7 +30,7 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 - When terminal focus changes, Forest reveals and scrolls to that terminal’s row if it’s in the current scope. Terminal IDs are bold and use the theme’s accent color.
 - **Git Graph** beside **+** replaces Files and Changes. Focus a local terminal inside a Git repository and click to open. Drag the header to move it; click **×** or **Git Graph** to close. Herdr remembers the position. There’s no right dock.
 - **Find branch or tag…** searches ref names in the loaded history with a case-sensitive regex. For example, `^v0\.9\.0$` finds that exact release tag. Click a result or use ↑/↓ and Enter to jump to its commit without checking it out. Escape cancels. Branch and `tag:` badges use distinct theme colors.
-- The graph shows up to 300 commits with branch and tag labels and subjects. It follows the focused folder; reopen to refresh. Remote-tracking branches are local snapshots. The graph never connects to a remote machine, fetches, updates itself, shows diffs or changes the repository. It needs a POSIX host with `/usr/bin/env` and a system Git supporting `--no-lazy-fetch`.
+- The graph shows up to 300 commits with branch and tag labels and subjects. It follows the focused folder. Click **Refresh** in the graph header to reread local commits, branches, and tags without closing the window. Remote-tracking branches are local snapshots. The graph never connects to a remote machine, fetches, updates itself, shows diffs or changes the repository. It needs a POSIX host with `/usr/bin/env` and a system Git supporting `--no-lazy-fetch`.
 
 ### Optional Pi todos
 

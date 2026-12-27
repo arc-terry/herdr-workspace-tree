@@ -67,6 +67,7 @@ export default class GitGraph extends View {
     this.historyScroll = VirtualListScrollHandle.new();
     this.resultScroll = VirtualListScrollHandle.new();
     this.handle = cx.focus_handle();
+    this.refreshFocus = cx.focus_handle();
     this.input = InputState.new({ placeholder: "Regex on branch or tag name" });
     this.input.on("change", (_e, cx) => { if (this.picker) this.filter(cx); });
     this.input.on("submit", (_e, cx) => this.jump(this.picker?.matches[this.at], cx));
@@ -141,13 +142,26 @@ export default class GitGraph extends View {
         } catch {
           read.message = "Cannot read history. Check the focused Git repository and Git installation.";
         }
+        read.ready = true;
         if (this.read === read) cx.notify();
       });
     }
-    const { graph, message } = this.read;
+    const read = this.read, { graph, message } = read;
+    const refresh = (_e, cx) => {
+      if (this.read !== read || !read.ready) return;
+      if (this.picker) { this.picker = null; this.input.blur(); }
+      this.read = null;
+      cx.notify();
+    };
     const root = v_flex().size_full().bg(t.surface)
       .child(h_flex().id("graph-title").h(36).flex_none().px(12).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().font_semibold().text_color(t.foreground).child("Git Graph"))
+        .children(read.ready ? [div().id("graph-refresh").track_focus(this.refreshFocus).tab_stop(true).px(8).py(4)
+          .rounded(5).text_color(t.accent).cursor_pointer().hover(el => el.bg(t.hover))
+          .accessibility_label("Refresh Git history").tooltip("Reread local history without fetching")
+          .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(refresh)
+          .on_key_down((e, cx) => { if (e.key === "enter" || e.key === "space") { cx.stop_propagation(); refresh(e, cx); } })
+          .child("Refresh")] : [])
         .child(div().id("graph-close").p(4).rounded(5).text_color(t.muted).cursor_pointer().hover(el => el.bg(t.hover).text_color(t.foreground))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click(() => { setShared("customer-graph-open", false); closeOverlay(overlay); }).child("×")));

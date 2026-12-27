@@ -2,6 +2,8 @@
 
 Run commands from the checkout you want to test. If you use Git worktrees, open **both terminals in the same worktree**. `git branch --show-current` tells you which branch you’re testing.
 
+For each feature, branch from `main`, implement and verify the change in its worktree, then commit and merge the verified commit back into `main`. Pushing, tagging a release, and upgrading the installed layout are separate steps.
+
 ## 1. Edit the source
 
 - Change [`layouts/spaces-tree.json`](layouts/spaces-tree.json) to adjust the position or size of a panel.
