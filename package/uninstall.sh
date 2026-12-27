@@ -48,10 +48,12 @@ done
 
 # Match complete historical inventories, never a mix of current and retired paths.
 record_mods() {
-  if [ "$paths" = "$(layout_files $customer_mods)" ]; then
-    printf '%s\n' "$customer_mods"
-    return
-  fi
+  for mods in "$customer_mods" 'customer-agents customer-machines customer-spaces customer-tabs customer-git-graph'; do
+    if [ "$paths" = "$(layout_files $mods)" ]; then
+      printf '%s\n' "$mods"
+      return
+    fi
+  done
   case $(printf '%s\n' "$paths" | head -n 1) in
     layouts/spaces-tree.json|layouts/customer.json|'layouts/Spaces Tree.json') ;;
     *) return 1 ;;

@@ -82,7 +82,8 @@ customer-layout/manifest.txt
 customer-layout/mods/
 customer-layout/uninstall.sh
 EOF
-mods='customer-agents customer-machines customer-spaces customer-tabs customer-git-graph'
+graph_mods='customer-agents customer-machines customer-spaces customer-tabs customer-git-graph'
+mods="$graph_mods customer-todos"
 graph_files='graph.svg lanes.js LICENSE LICENSE-lucide.txt'
 printf 'customer-layout/mods/customer-git-graph/%s\n' $graph_files >> "$TMP/expected-archive"
 for mod in $mods; do
@@ -118,9 +119,22 @@ for mod in $mods; do
 done
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/uninstall.sh"
 snapshot "$roundtrip" > "$TMP/roundtrip.after"
-grep -Ev '^(dir ./mods/customer-(agents|machines|spaces|tabs|git-graph)$|file ./mods/customer-(agents|machines|spaces|tabs|git-graph)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
+grep -Ev '^(dir ./mods/customer-(agents|machines|spaces|tabs|git-graph|todos)$|file ./mods/customer-(agents|machines|spaces|tabs|git-graph|todos)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
 cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip changed original paths, bytes, or links outside Herdr-generated mod state"
 [ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
+
+# Upgrade the last Graph-only inventory without removing user edits.
+graph_home="$TMP/graph/app-home"
+seed_home "$graph_home"
+old=$(extract_package "$TMP/graph/extract")
+printf "customer_mods='%s'\n" "$graph_mods" >> "$old/inventory.sh"
+(. "$old/inventory.sh"; layout_files $customer_mods) > "$old/manifest.txt"
+HERDR_APP_HOME="$graph_home" "$old/install.sh"
+[ ! -e "$graph_home/mods/customer-todos" ] || fail 'unexpected Todos in old fixture'
+printf '// edited\n' >> "$graph_home/mods/customer-git-graph/main.js"
+HERDR_APP_HOME="$graph_home" "$package/uninstall.sh"
+grep -q '// edited' "$graph_home/mods/customer-git-graph/main.js" || fail 'lost graph edit'
+[ ! -e "$graph_home/mods/customer-git-graph/lanes.js" ] || fail 'kept old graph assets'
 
 # Recreate pre-Graph packages without depending on Git history or shipping retired code.
 old_package() {

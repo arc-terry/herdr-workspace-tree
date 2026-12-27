@@ -1,7 +1,7 @@
-// Adapted from Herdr's Tabs mod: toggle a floating Git Graph instead of docked panels.
+// Adapted from Herdr's Tabs mod: floating tools instead of docked panels.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, closeOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
+import { spaces, panes, focused, terminals, run, openOverlay, closeOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -24,11 +24,25 @@ function label(tab, lead) {
   return (tab.name === prog || !tab.named) && telling ? live : base;
 }
 
-const GRAPH_OPEN = "customer-graph-open";
+// Herdr isolates mod imports. Keep this wire check in sync with customer-todos.
+function todoItems(address) {
+  if (!address) return null;
+  const raw = terminals().find(t => t.address === address && t.state === "live" && t.pid !== null)?.labels?.["pier.todo.v1"];
+  if (typeof raw !== "string" || raw.length > 16384) return null;
+  try {
+    if (encodeURIComponent(raw).replace(/%../g, ".").length > 16384) return null;
+    const { version, revision, items } = JSON.parse(raw);
+    if (version !== 1 || !Number.isSafeInteger(revision) || revision < 0 || !Array.isArray(items) || !items.length) return null;
+    return items.every(i => typeof i?.content === "string" && i.content.trim()
+      && ["pending", "in_progress", "blocked", "completed", "abandoned"].includes(i.status)
+      && (i.phase === undefined || typeof i.phase === "string")
+      && (i.blocker === undefined || typeof i.blocker === "string")) ? items : null;
+  } catch { return null; }
+}
 
 export default class CustomerTabs extends View {
   init() {
-    this.graphOverlay = null;
+    this.overlays = {};
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
@@ -51,14 +65,14 @@ export default class CustomerTabs extends View {
     run(e.delta.y > 0 ? "tab.prev" : "tab.next");
   }
 
-  toggleGraph() {
-    if (shared(GRAPH_OPEN) && this.graphOverlay) {
-      closeOverlay(this.graphOverlay);
-      this.graphOverlay = null;
+  toggle(mod, flag, width, height) {
+    if (shared(flag) && this.overlays[mod]) {
+      closeOverlay(this.overlays[mod]);
+      delete this.overlays[mod];
     } else {
-      this.graphOverlay = openOverlay({ mod: "customer-git-graph", kind: "window", key: "customer-git-graph", width: 680, height: 460 });
+      this.overlays[mod] = openOverlay({ mod, kind: "window", key: mod, width, height });
     }
-    setShared(GRAPH_OPEN, Boolean(this.graphOverlay));
+    setShared(flag, Boolean(this.overlays[mod]));
   }
 
   render() {
@@ -102,7 +116,11 @@ export default class CustomerTabs extends View {
       : 10;
     const graphButton = h_flex().id("git-graph").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
       .text_size(12).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", stop)
-      .on_click(() => this.toggleGraph()).child(svg("mods/customer-git-graph/graph.svg").size(14)).child("Git Graph");
+      .on_click(() => this.toggle("customer-git-graph", "customer-graph-open", 680, 460)).child(svg("mods/customer-git-graph/graph.svg").size(14)).child("Git Graph");
+    const focus = focused();
+    const items = todoItems(focus?.shown ?? focus?.terminal);
+    const open = this.overlays["customer-todos"] && shared("customer-todos-open");
+    const todos = items ? `Todos ${items.filter(i => i.status === "completed").length}/${items.filter(i => i.status !== "abandoned").length}` : "Todos";
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
@@ -111,6 +129,10 @@ export default class CustomerTabs extends View {
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
       .child(graphButton)
+      .when(Boolean(items || open), el => el.child(div().id("todos").h(26).px(8).flex_none().flex().items_center().rounded(6)
+        .text_size(12).text_color(open ? t.accent : t.muted).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
+        .accessibility_label(todos).tooltip(open ? "Close Todos" : "Inspect focused terminal’s todos")
+        .on_mouse_down("left", stop).on_click(() => this.toggle("customer-todos", "customer-todos-open", 400, 480)).child(todos)))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));

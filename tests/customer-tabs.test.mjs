@@ -6,12 +6,15 @@ const state = { overlays: [], closed: [], runs: [], shared: {} };
 const host = {
   spaces: () => [{ id: 'space-1', name: 'Project', active: true, tabs: [{ id: 'tab-1', name: 'Build', named: true, active: true }] }],
   panes: () => [],
+  focused: () => state.focus,
+  terminals: () => state.terminals ?? [],
+  props: () => ({ overlay: 'todos-overlay' }),
   run(...args) { state.runs.push(args); },
   openOverlay(spec) {
     const index = state.overlays.findIndex((current) => current.key === spec.key);
     if (index >= 0) state.overlays[index] = spec;
     else state.overlays.push(spec);
-    return 'graph-overlay';
+    return spec.mod === 'customer-todos' ? 'todos-overlay' : 'graph-overlay';
   },
   closeOverlay(id) { state.closed.push(id); },
   theme: () => ({ chrome: 'chrome', border: 'border', dim: 'dim', foreground: 'foreground', hover: 'hover', selected: 'selected', raised: 'raised' }),
@@ -37,9 +40,9 @@ function element() {
     };
   } });
 }
-globalThis.fixture = { ...host, View: class {}, div: element, svg: element, image: element, h_flex: element, ScrollHandle: { new: () => ({ scroll_to_item() {} }) } };
+globalThis.fixture = { ...host, View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element, ScrollHandle: { new: () => ({ scroll_to_item() {} }) } };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-const exportsFor = { herdr: Object.keys(host), 'gpui-kit': ['View', 'div', 'svg', 'image'], 'gpui-base': ['h_flex', 'ScrollHandle'] };
+const exportsFor = { herdr: Object.keys(host), 'gpui-kit': ['View', 'div', 'svg', 'image'], 'gpui-base': ['h_flex', 'v_flex', 'ScrollHandle'] };
 registerHooks({ resolve(name, context, next) {
   if (!(name in exportsFor)) return next(name, context);
   return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(`export const {${exportsFor[name]}} = globalThis.fixture;`) };
@@ -52,7 +55,7 @@ function find(node, rowId) {
   if (node.rowId === rowId) return node;
   return node.items.map(child => find(child, rowId)).find(Boolean);
 }
-function click(node) { node.onClick?.(null, { stop_propagation() {} }); }
+function click(node) { node.onClick(null, { stop_propagation() {}, notify() {} }); }
 
 const render = () => view.render();
 assert.deepEqual(render().items.map(item => item.rowId), ['tab-scroll', 'tab-new', 'git-graph']);
@@ -77,3 +80,80 @@ assert.deepEqual(state.runs, []);
 click(find(render(), 'tab-new'));
 assert.equal(state.overlays.at(-1).mod, 'new-menu');
 console.log('PASS: + and keyed Git Graph toggle without layout commands');
+
+function text(node) {
+  return typeof node === 'string' ? node : node.items.map(text).join(' ');
+}
+const snapshot = (items, revision = 1) => JSON.stringify({ version: 1, revision, items });
+const terminal = (address, raw) => ({ address, state: 'live', pid: 123, labels: { 'pier.todo.v1': raw } });
+const items = [
+  { content: 'Compile', status: 'completed', phase: 'Build' },
+  { content: 'Ship', status: 'blocked', phase: 'Release', blocker: 'Await approval' },
+  { content: 'Check 🧪', status: 'in_progress', phase: 'Build' },
+  { content: 'Write docs', status: 'pending' },
+  { content: 'Retired', status: 'abandoned' },
+];
+const local = terminal('t1', snapshot([{ content: 'Local only', status: 'completed' }]));
+const remote = terminal('lab/t1', snapshot(items));
+state.terminals = [local, remote, { address: 'other', state: 'live', get labels() { throw Error('unrelated label read'); } }];
+state.focus = { terminal: 't1', shown: 'lab/t1' };
+const toolbar = () => find(render(), 'todos');
+assert.match(text(toolbar()), /Todos 1\/4/);
+click(toolbar());
+assert.deepEqual(state.overlays.at(-1), { mod: 'customer-todos', kind: 'window', key: 'customer-todos', width: 400, height: 480 });
+const { default: Todos } = await import('../mods/customer-todos/main.js');
+const inspector = new Todos();
+inspector.init();
+const panel = () => inspector.render();
+const body = () => text(panel());
+assert.match(body(), /lab\/t1.*1\/4.*Build.*Compile.*Check 🧪.*Release.*Ship.*Await approval.*Write docs.*Retired/);
+assert.doesNotMatch(body(), /Local only/);
+assert.ok(find(panel(), 'todos-scroll').calls.some(([key]) => key === 'overflow_y_scrollbar'));
+click(find(panel(), 'phase-0'));
+assert.doesNotMatch(body(), /Compile|Check 🧪/);
+assert.match(body(), /Ship/);
+click(find(panel(), 'todos-pin'));
+state.focus = { terminal: 't1' };
+assert.match(text(toolbar()), /1\/1/);
+assert.match(body(), /lab\/t1.*Ship/);
+remote.labels['pier.todo.v1'] = snapshot([{ content: 'Updated', status: 'pending' }], 2);
+assert.match(body(), /Updated/);
+remote.state = 'finished';
+assert.doesNotMatch(body(), /Updated|Local only/);
+click(find(panel(), 'todos-pin'));
+assert.match(body(), /Local only/);
+state.focus = null;
+assert.doesNotMatch(body(), /Local only/);
+click(toolbar()); // can close even with no snapshot
+assert.equal(state.closed.at(-1), 'todos-overlay');
+assert.equal(toolbar(), undefined);
+state.focus = { terminal: 't1' };
+click(toolbar());
+const close = find(panel(), 'todos-close');
+let stopped = false;
+close.onMouseDown(null, { stop_propagation() { stopped = true; } });
+assert.ok(stopped);
+click(close);
+assert.equal(state.shared['customer-todos-open'], false);
+assert.equal(state.shared['customer-graph-open'], true);
+assert.deepEqual(state.runs, []);
+assert.doesNotMatch(JSON.stringify(state.shared), /lab\/t1|Ship|Local only/);
+local.pid = null; // A lost terminal retains state: 'live' and its previous labels.
+assert.equal(toolbar(), undefined);
+assert.doesNotMatch(body(), /Local only/);
+local.pid = 456;
+const valid = snapshot(items);
+const minimal = { content: 'A', status: 'pending' };
+const pad = 16384 - Buffer.byteLength(snapshot([minimal]));
+local.labels['pier.todo.v1'] = snapshot([{ ...minimal, content: 'A' + 'x'.repeat(pad) }]);
+assert.match(text(toolbar()), /0\/1/);
+assert.match(body(), /Axxx/);
+for (const raw of [null, '{', 'null', snapshot([]), valid.replace('"version":1', '"version":2'), snapshot(items, -1),
+  ...[{ status: 'constructor' }, { content: ' ' }, { phase: 7 }, { blocker: {} }, { content: '中'.repeat(5500) }]
+    .map(bad => snapshot([items[0], { ...minimal, ...bad }])), snapshot([null])]) {
+  local.labels = { 'pier.todo': 'summary only', 'pier.todo.v1': raw };
+  assert.equal(toolbar(), undefined);
+  assert.match(body(), /No todo snapshot/);
+  assert.doesNotMatch(body(), /Compile|Local only|summary only|Axxx/);
+}
+console.log('PASS: read-only Todos, exact focus, pin, phases, updates, invalidation and close');

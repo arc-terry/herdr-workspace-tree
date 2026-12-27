@@ -31,6 +31,12 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 - **Git Graph** beside **+** replaces Files and Changes. Focus a local terminal inside a Git repository and click to open. Drag the header to move it; click **×** or **Git Graph** to close. Herdr remembers the position. There’s no right dock.
 - The graph shows up to 300 commits with branch and tag labels and subjects. It follows the focused folder; reopen to refresh. Remote-tracking branches are local snapshots. The graph never connects to a remote machine, fetches, updates itself, shows diffs or changes the repository. It needs a POSIX host with `/usr/bin/env` and a system Git supporting `--no-lazy-fetch`.
 
+### Optional Pi todos
+
+With a `pi-pier` build that publishes `pier.todo.v1`, start `PI_HERDR_TODO_LABEL=1 pi` in Herdr. **Other Core clients can read the full task text and blockers.** Leave this off for sensitive lists. The layout doesn't install or enable the publisher.
+
+**Todos 2/5** appears beside Git Graph when the focused terminal has a valid snapshot. Progress excludes abandoned tasks. Click to open the read-only window, drag the header, and click a phase to fold it. **Pin** keeps the window on that terminal while the toolbar follows focus. **Unpin** resumes following. Close with **×** or the toolbar button. Empty or oversized lists (over 16 KiB of UTF-8 JSON) have no snapshot; after a crash, a label may be stale. Edit tasks in Pi.
+
 ## Uninstall
 
 Select a different layout (for example **Herdr**, ID `main`) first. Then run:
