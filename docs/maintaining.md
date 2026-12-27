@@ -50,7 +50,7 @@ Tag only a clean, reviewed release commit after:
 
 1. the full automated suite above;
 2. a disposable-home package build, install, all six `herdr-app check` calls, and uninstall/preservation check;
-3. a live smoke test in a disposable Herdr environment covering layout selection, Spaces/Forest navigation and folds, Git Graph toggling and moving without resizing terminals, and Todos following focus, pinning and clearing with synthetic `pier.todo.v1` labels; and
+3. a live smoke test in a disposable Herdr environment covering layout selection, Spaces/Forest navigation and folds, Git Graph toggling and moving without resizing terminals, a ref search that jumps to a synthetic tagged commit without changing HEAD, and Todos following focus, pinning and clearing with synthetic `pier.todo.v1` labels; and
 4. a release-note record of the exact `herdr-app --version`, `hc --version` when used, OS/architecture, and test date.
 
 A tested host version is a known-good observation, not an implied supported range or minimum. State a minimum only after testing that minimum. Keep release notes concise:

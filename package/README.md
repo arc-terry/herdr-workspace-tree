@@ -22,6 +22,8 @@ Uninstall from the same target:
 HERDR_APP_HOME="$target" ./uninstall.sh
 ```
 
+In **Git Graph**, choose **Find branch or tag…** to search ref names in the loaded 300 commits. Type `^v0\.9\.0$` for an exact match. Click a result or use ↑/↓ and Enter to highlight its commit without checking it out. Branches and tags have separate theme-colored badges; tags also carry a `tag:` prefix.
+
 **Todos** appears beside Git Graph for terminals publishing `pier.todo.v1`. Only if the user wants Todos, offer the [`pi-pier` publisher from arc-terry’s fork](https://github.com/arc-terry/pier/tree/88a0a354d76f08ff93b0460a615792e3b296531f). Ask before installing it or enabling sharing. Launch `PI_HERDR_TODO_LABEL=1 pi` in Herdr to opt in for that session. Other Core clients can read the full task text and blockers. The read-only window follows focus unless pinned. The publisher is not bundled.
 
 Upgrading an existing package, including the five-mod Git Graph or six-mod Files version? Switch to `main` in Herdr first. Run this package’s `uninstall.sh` and then `install.sh` against the same app home. An edited file is preserved; if it blocks reinstallation, back it up and resolve the collision rather than overwriting it. Select `Spaces Tree` under **Settings → Look → Layout** after installation.
