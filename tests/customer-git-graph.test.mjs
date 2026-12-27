@@ -18,15 +18,16 @@ for (const dir of [repo, empty]) git('init', '-q', '-b', 'main', dir);
 const commit = (subject, ...parents) => git('-C', repo, 'commit-tree', git('-C', repo, 'mktree'), '-m', subject, ...parents.flatMap(p => ['-p', p]));
 const base = commit('Root'), left = commit('Left', base), right = commit('Right', base);
 const tip = commit('Merge • café | 42', left, right);
-for (const [ref, hash] of [['heads/main', tip], ['heads/topic', right], ['tags/v1', base], ['heads/v1', right], ['stash', commit('Not a branch')]]) {
+for (const [ref, hash] of [['heads/main', tip], ['heads/topic', right], ['remotes/origin/main', tip], ['tags/v1', base], ['heads/v1', right], ['stash', commit('Not a branch')]]) {
   git('-C', repo, 'update-ref', 'refs/' + ref, hash);
 }
 writeFileSync(join(repo, 'untracked'), 'No working tree');
 const space = { id: 's', active: true, machine: null, folder: repo };
 let focus = { space: 's', terminal: 't1', cwd: repo }, checking = true, suspend;
 const calls = [], tasks = [], closed = [], shared = {};
+let palette = { accent: 'branch', ansi5: 'tag', ansi6: 'remote', selected: 'selected' };
 const host = {
-  checking: () => checking, focused: () => focus, spaces: () => [space], theme: () => ({ accent: 'branch', ansi5: 'tag', selected: 'selected' }),
+  checking: () => checking, focused: () => focus, spaces: () => [space], theme: () => palette,
   props: () => ({ overlay: 'graph' }), closeOverlay: id => closed.push(id), setShared: (k,v) => { shared[k] = v; },
   async exec(cmd, args, options) {
     calls.push({cmd, args, options});
@@ -36,7 +37,8 @@ const host = {
   },
 };
 function el() {
-  return new Proxy({ items: [], down: null }, { get(node, key, self) {
+  return new Proxy({ items: [], down: null, disabledValue: undefined, pressedValue: undefined, tabStop: undefined,
+    tooltipValue: undefined, accessibilityLabel: undefined, hoverStyle: undefined, activeStyle: undefined, focusStyle: undefined }, { get(node, key, self) {
     if (key in node) return node[key];
     return (...args) => {
       if (key === 'id') node.idValue = args[0];
@@ -50,6 +52,15 @@ function el() {
       if (key === 'on_click') node.click = args[0];
       if (key === 'on_item_click') node.itemClick = args[0];
       if (key === 'on_mouse_down') node.down = args[1];
+      if (key === 'disabled') node.disabledValue = args[0];
+      if (key === 'pressed') node.pressedValue = args[0];
+      if (key === 'tab_stop') node.tabStop = args[0];
+      if (key === 'tooltip') node.tooltipValue = args[0];
+      if (key === 'accessibility_label') node.accessibilityLabel = args[0];
+      if (key === 'hover') node.hoverStyle = args[0];
+      if (key === 'active') node.activeStyle = args[0];
+      if (key === 'focus') node.focusStyle = args[0];
+      if (key === 'track_focus') node.focusHandle = args[0];
       return self;
     };
   } });
@@ -112,10 +123,19 @@ const openPicker = () => find('find-ref').click(null, cx);
 const query = q => { input.set_value(q); input.handlers.change(null, cx); };
 assert(render().some(n => n.items?.includes('tag: v1') && n.ink === 'tag'), 'tag has its own themed badge');
 assert(render().some(n => n.items?.includes('v1') && n.ink === 'branch'), 'same-named branch has a different badge');
+assert(render().some(n => n.items?.includes('origin/main') && n.ink === 'remote'), 'remote-tracking branch has its own themed badge');
 assert(render().some(n => n.items?.includes('HEAD → main')), 'current branch stays marked');
+palette = { accent: 'dark-branch', ansi5: 'dark-tag', ansi6: 'dark-remote', selected: 'dark-selected' };
+assert(render().some(n => n.items?.includes('HEAD → main') && n.ink === 'dark-branch'), 'local branches follow the active dark theme');
+assert(render().some(n => n.items?.includes('origin/main') && n.ink === 'dark-remote'), 'remote branches follow the active dark theme');
+assert(render().some(n => n.items?.includes('tag: v1') && n.ink === 'dark-tag'), 'tags follow the active dark theme');
+palette = { accent: 'branch', ansi5: 'tag', ansi6: 'remote', selected: 'selected' };
 openPicker(); query('['); assert.match(text(), /Invalid regular expression/);
 query('^Root$'); assert.match(text(), /No matching refs/);
 query('^v1$'); assert.match(text(), /2 matching refs/);
+query('^origin\\/main$');
+assert(nodes(find('ref-result-0')).some(n => n.items?.includes('origin/main') && n.ink === 'remote'), 'picker keeps the remote-tracking branch color');
+query('^v1$');
 find('ref-picker').keydown({key:'down'},cx); input.handlers.submit(null,cx);
 const indexOf = hash => view.read.graph.commits.findIndex(c => c.hash === hash);
 assert.deepEqual(scrolls.at(-1), [indexOf(base),'center']);
@@ -126,6 +146,43 @@ assert.deepEqual(scrolls.at(-1), [indexOf(right),'center']);
 openPicker(); query('main'); find('ref-picker').keydown({key:'escape'},cx);
 assert(!find('ref-picker')); assert.equal(find('commit-' + right).background,'selected');
 assert.equal(calls.length,3); assert.equal(git('-C',repo,'rev-parse','HEAD'),tip);
+// Freeze pins the displayed local repository across an invalid focus, then Unfreeze follows that focus.
+const freeze = find('graph-freeze');
+assert(freeze, 'local graph offers Freeze');
+for (const [control, label, hint] of [[find('graph-refresh'), 'Refresh Git history', 'Reread local history without fetching'], [freeze, 'Freeze Git history', 'Keep showing this local repository'], [find('graph-close'), 'Close Git Graph', 'Close Git Graph']]) {
+  assert.equal(control.disabledValue, false, `${label} is enabled for a ready local graph`);
+  assert.equal(control.pressedValue, false, `${label} starts unpressed`);
+  assert.equal(control.tabStop, true, `${label} accepts keyboard focus`);
+  assert.equal(control.accessibilityLabel, label);
+  assert.equal(control.tooltipValue, hint);
+  assert(control.hoverStyle && control.activeStyle && control.focusStyle, `${label} has hover, pressed, and focus styling`);
+}
+assert.notEqual(find('graph-close').focusHandle, find('find-ref').focusHandle, 'Close has its own keyboard focus state');
+let preventedFreezeDrag = false;
+freeze.down(null, { stop_propagation() { preventedFreezeDrag = true; } });
+assert(preventedFreezeDrag);
+freeze.click(null, cx);
+assert.match(text(), /Unfreeze/);
+focus = { ...local, cwd: empty };
+render();
+assert.match(text(), /Merge • café \| 42/, 'frozen graph survives a different local repository focus');
+git('-C', repo, 'tag', 'frozen-refresh', tip);
+find('graph-refresh').click(null, cx);
+render();
+await tasks.at(-1);
+assert.match(text(), /tag: frozen-refresh/, 'Refresh rereads the frozen repository');
+assert.equal(calls.at(-1).options.cwd, repo, 'frozen refresh never follows the newly focused repository');
+space.machine = 'remote';
+render();
+assert.match(text(), /Merge • café \| 42/, 'frozen graph survives invalid focus');
+find('graph-freeze').keydown({ key: 'space' }, cx);
+assert.match(text(), /Focus a local terminal/i, 'keyboard unfreeze follows invalid focus');
+assert.equal(find('graph-refresh').disabledValue, true, 'Refresh disables without a local repository');
+assert.equal(find('graph-freeze').disabledValue, true, 'Freeze disables without a local repository');
+space.machine = null;
+focus = local;
+render();
+await tasks.at(-1);
 // A new ref created outside the mod becomes visible without reopening the overlay.
 git('-C', repo, 'tag', 'after-open', tip);
 assert(!text().includes('after-open'));
@@ -138,9 +195,9 @@ assert(preventedDrag);
 suspend = new Promise(resolve => { resume = resolve; });
 refresh.click(null, cx);
 render();
-assert(!find('ref-picker') && !find('graph-refresh'), 'no stale picker or duplicate request during reload');
+assert(!find('ref-picker') && find('graph-refresh').disabledValue, 'no stale picker or duplicate request during reload');
 refresh.click(null, cx); render();
-assert.equal(calls.length, 4);
+assert.equal(calls.length, 6);
 suspend = null; resume(); await tasks.at(-1);
 assert.match(text(), /tag: after-open/);
 assert.equal(calls.at(-1).options.cwd, repo);
@@ -148,7 +205,18 @@ assert.deepEqual(calls.at(-1).args, calls[0].args, 'refresh uses the same read-o
 assert.deepEqual(closed, []);
 find('graph-refresh').keydown({ key: 'enter' }, cx);
 render(); await tasks.at(-1);
-assert.equal(calls.length, 5, 'keyboard refresh issues one read');
+assert.equal(calls.length, 7, 'keyboard refresh issues one read');
+const frozenForClose = find('graph-freeze');
+frozenForClose.click(null, cx);
+assert.equal(view.frozen, repo, 'Freeze stores only the displayed repository');
+const close = find('graph-close');
+let stopped = false;
+close.down(null, { stop_propagation() { stopped = true; } });
+assert(stopped);
+close.keydown({ key: 'enter' }, cx);
+assert.equal(view.frozen, null, 'closing clears session-only frozen state');
+assert.deepEqual(closed, ['graph']);
+assert.equal(shared['customer-graph-open'], false);
 // An octopus merge can fill the entire window with lanes alone.
 const { layoutLanes } = await import('../mods/customer-git-graph/lanes.js');
 const commits = [{ hash: 'tip', parents: Array.from({length: 42}, (_, i) => String(i)), labels: [], subject: 'Wide merge' }];
@@ -157,13 +225,6 @@ const scroller = render().find(n => n.scrollX === true);
 assert(scroller && scroller.items[0].minimum >= 42 * 16 + 180, 'wide lanes must leave scrollable room for the subject');
 space.machine = 'remote';
 assert(!text().includes('Wide merge'), 'clear graph on remote focus');
-assert(!find('graph-refresh'), 'no refresh on remote focus');
+assert(find('graph-refresh').disabledValue, 'Refresh is disabled on remote focus');
 assert.equal(find('graph-title').down, null);
-const close = find('graph-close');
-let stopped = false;
-close.down(null, { stop_propagation() { stopped = true; } });
-assert(stopped);
-close.click();
-assert.deepEqual(closed, ['graph']);
-assert.equal(shared['customer-graph-open'], false);
 console.log('PASS: local committed merge graph, no fallback, stale reads, drag and close');

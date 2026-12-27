@@ -28,8 +28,8 @@ async function history(cwd) {
       if (ref === "HEAD") { labels.push({ title: "HEAD" }); continue; }
       const match = /^(HEAD -> )?(?:tag: )?refs\/(heads|remotes|tags)\/(.+)$/.exec(ref);
       if (!match) continue;
-      const [, head, kind, name] = match, tag = kind === "tags";
-      labels.push({ name, tag, title: (head ? "HEAD → " : tag ? "tag: " : "") + name });
+      const [, head, kind, name] = match, tag = kind === "tags", remote = kind === "remotes";
+      labels.push({ name, tag, remote, title: (head ? "HEAD → " : tag ? "tag: " : "") + name });
     }
     commits.push({ hash, parents, labels, subject });
   }
@@ -39,7 +39,7 @@ async function history(cwd) {
 const HEIGHT = 26, LANE = 16;
 function badge(ref, t) {
   return div().flex_none().max_w(230).truncate().rounded(4).px(5).bg(t.raised)
-    .text_color(ref.tag ? t.ansi5 : t.accent).tooltip(ref.title).child(ref.title);
+    .text_color(ref.tag ? t.ansi5 : ref.remote ? t.ansi6 : t.accent).tooltip(ref.title).child(ref.title);
 }
 
 function graphRow(graph, i, t, selected) {
@@ -68,6 +68,8 @@ export default class GitGraph extends View {
     this.resultScroll = VirtualListScrollHandle.new();
     this.handle = cx.focus_handle();
     this.refreshFocus = cx.focus_handle();
+    this.freezeFocus = cx.focus_handle();
+    this.closeFocus = cx.focus_handle();
     this.input = InputState.new({ placeholder: "Regex on branch or tag name" });
     this.input.on("change", (_e, cx) => { if (this.picker) this.filter(cx); });
     this.input.on("submit", (_e, cx) => this.jump(this.picker?.matches[this.at], cx));
@@ -130,7 +132,7 @@ export default class GitGraph extends View {
   }
 
   render(cx) {
-    const t = theme(), overlay = props()?.overlay, cwd = checking() ? null : localFolder();
+    const t = theme(), overlay = props()?.overlay, focusedCwd = checking() ? null : localFolder(), cwd = this.frozen ?? focusedCwd;
     if (this.read?.cwd !== cwd) {
       this.picker = null;
       this.selected = -1;
@@ -153,18 +155,31 @@ export default class GitGraph extends View {
       this.read = null;
       cx.notify();
     };
+    const freeze = (_e, cx) => {
+      this.frozen = this.frozen ? null : read.cwd;
+      cx.notify();
+    };
+    const control = (id, title, hint, handle, action, disabled = false, pressed = false, color = t.accent) =>
+      div().id(id).track_focus(handle).tab_stop(!disabled).px(8).py(4).rounded(5).cursor_pointer()
+        .text_color(disabled ? t.muted : color).disabled(disabled).pressed(pressed)
+        .hover(el => disabled ? el : el.bg(t.hover))
+        .active(el => disabled ? el : el.bg(t.selected))
+        .focus(el => disabled ? el : el.bg(t.selected).border(1).border_color(t.accent))
+        .accessibility_label(title).tooltip(hint)
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((e, cx) => { if (!disabled) action(e, cx); })
+        .on_key_down((e, cx) => {
+          if (e.key !== "enter" && e.key !== "space") return;
+          cx.stop_propagation();
+          if (!disabled) action(e, cx);
+        }).child(id === "graph-close" ? "×" : title === "Refresh Git history" ? "Refresh" : this.frozen ? "Unfreeze" : "Freeze");
+    const available = Boolean(read.ready && read.cwd);
     const root = v_flex().size_full().bg(t.surface)
       .child(h_flex().id("graph-title").h(36).flex_none().px(12).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().font_semibold().text_color(t.foreground).child("Git Graph"))
-        .children(read.ready ? [div().id("graph-refresh").track_focus(this.refreshFocus).tab_stop(true).px(8).py(4)
-          .rounded(5).text_color(t.accent).cursor_pointer().hover(el => el.bg(t.hover))
-          .accessibility_label("Refresh Git history").tooltip("Reread local history without fetching")
-          .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(refresh)
-          .on_key_down((e, cx) => { if (e.key === "enter" || e.key === "space") { cx.stop_propagation(); refresh(e, cx); } })
-          .child("Refresh")] : [])
-        .child(div().id("graph-close").p(4).rounded(5).text_color(t.muted).cursor_pointer().hover(el => el.bg(t.hover).text_color(t.foreground))
-          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-          .on_click(() => { setShared("customer-graph-open", false); closeOverlay(overlay); }).child("×")));
+        .child(control("graph-refresh", "Refresh Git history", "Reread local history without fetching", this.refreshFocus, refresh, !available))
+        .child(control("graph-freeze", this.frozen ? "Unfreeze Git history" : "Freeze Git history", this.frozen ? "Follow the focused local repository" : "Keep showing this local repository", this.freezeFocus, freeze, !available, Boolean(this.frozen)))
+        .child(control("graph-close", "Close Git Graph", "Close Git Graph", this.closeFocus, () => { this.frozen = null; setShared("customer-graph-open", false); closeOverlay(overlay); }, false, false, t.muted)));
     if (graph?.commits.length) {
       const toggle = (_e, cx) => {
         if (this.picker) return this.dismiss(cx);
