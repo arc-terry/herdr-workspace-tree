@@ -4,7 +4,7 @@ Navigate Machines, Spaces, and the Forest tab/agent/shell tree from one sidebar.
 
 ![Spaces Tree with a floating Git Graph showing merges in the Atlas demo project](preview.png)
 
-See the [v0.12.0 release notes](docs/releases/v0.12.0.md) for the floating Git Graph, its Git requirements, and how to upgrade from the Files and Changes layout.
+See the [v0.13.0 release notes](docs/releases/v0.13.0.md) for the optional Pi Todos window and how to upgrade from v0.12.0.
 
 ## Install
 
@@ -33,7 +33,14 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 
 ### Optional Pi todos
 
-With a `pi-pier` build that publishes `pier.todo.v1`, start `PI_HERDR_TODO_LABEL=1 pi` in Herdr. **Other Core clients can read the full task text and blockers.** Leave this off for sensitive lists. The layout doesn't install or enable the publisher.
+Spaces Tree works without a Pi package. If you want Todos, use the [`pi-pier` publisher from arc-terry’s Pier fork](https://github.com/arc-terry/pier/tree/88a0a354d76f08ff93b0460a615792e3b296531f). **Ask before installing the fork or enabling sharing for another user.** The layout does neither. If you already use `pi-pier`, check your Pi packages first rather than loading two copies.
+
+```sh
+pi install git:github.com/arc-terry/pier@88a0a354d76f08ff93b0460a615792e3b296531f
+PI_HERDR_TODO_LABEL=1 pi  # start a new Pi session in Herdr with sharing enabled
+```
+
+The fork publishes `pier.todo.v1`. **Other Core clients can read the full task text and blockers.** Leave sharing off for sensitive lists.
 
 **Todos 2/5** appears beside Git Graph when the focused terminal has a valid snapshot. Progress excludes abandoned tasks. Click to open the read-only window, drag the header, and click a phase to fold it. **Pin** keeps the window on that terminal while the toolbar follows focus. **Unpin** resumes following. Close with **×** or the toolbar button. Empty or oversized lists (over 16 KiB of UTF-8 JSON) have no snapshot; after a crash, a label may be stale. Edit tasks in Pi.
 
