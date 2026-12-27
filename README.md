@@ -4,7 +4,7 @@ Navigate Machines, Spaces, and the Forest tab/agent/shell tree from one sidebar.
 
 ![Spaces Tree with a floating Git Graph showing merges in the Atlas demo project](preview.png)
 
-See the [v0.13.0 release notes](docs/releases/v0.13.0.md) for the optional Pi Todos window and how to upgrade from v0.12.0.
+See the [v0.14.0 release notes](docs/releases/v0.14.0.md) for Git Graph branch and tag search and how to upgrade from v0.13.0.
 
 ## Install
 
