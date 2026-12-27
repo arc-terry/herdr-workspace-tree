@@ -18,7 +18,7 @@ for (const dir of [repo, empty]) git('init', '-q', '-b', 'main', dir);
 const commit = (subject, ...parents) => git('-C', repo, 'commit-tree', git('-C', repo, 'mktree'), '-m', subject, ...parents.flatMap(p => ['-p', p]));
 const base = commit('Root'), left = commit('Left', base), right = commit('Right', base);
 const tip = commit('Merge • café | 42', left, right);
-for (const [ref, hash] of [['heads/main', tip], ['heads/topic', right], ['tags/v1', base], ['stash', commit('Not a branch')]]) {
+for (const [ref, hash] of [['heads/main', tip], ['heads/topic', right], ['tags/v1', base], ['heads/v1', right], ['stash', commit('Not a branch')]]) {
   git('-C', repo, 'update-ref', 'refs/' + ref, hash);
 }
 writeFileSync(join(repo, 'untracked'), 'No working tree');
@@ -26,7 +26,7 @@ const space = { id: 's', active: true, machine: null, folder: repo };
 let focus = { space: 's', terminal: 't1', cwd: repo }, checking = true, suspend;
 const calls = [], tasks = [], closed = [], shared = {};
 const host = {
-  checking: () => checking, focused: () => focus, spaces: () => [space], theme: () => ({}),
+  checking: () => checking, focused: () => focus, spaces: () => [space], theme: () => ({ accent: 'branch', ansi5: 'tag', selected: 'selected' }),
   props: () => ({ overlay: 'graph' }), closeOverlay: id => closed.push(id), setShared: (k,v) => { shared[k] = v; },
   async exec(cmd, args, options) {
     calls.push({cmd, args, options});
@@ -44,7 +44,11 @@ function el() {
       if (key === 'overflow_x_scrollbar') node.scrollX = true;
       if (key === 'child') node.items.push(args[0]);
       if (key === 'children') node.items.push(...args[0]);
+      if (key === 'bg') node.background = args[0];
+      if (key === 'text_color') node.ink = args[0];
+      if (key === 'on_key_down') node.keydown = args[0];
       if (key === 'on_click') node.click = args[0];
+      if (key === 'on_item_click') node.itemClick = args[0];
       if (key === 'on_mouse_down') node.down = args[1];
       return self;
     };
@@ -52,9 +56,12 @@ function el() {
 }
 let lines = 0;
 globalThis.window = { paint_path() { lines++; return el(); } };
+const input = { q: '', handlers: {}, set_value(q) { this.q = q; }, value() { return this.q; }, on(k, f) { this.handlers[k] = f; }, focus() {}, blur() {} };
+const scrolls = [];
 globalThis.fixture = { ...host, View: class {}, div: el, svg: el, h_flex: el, v_flex: el, PathBuilder: { stroke: el },
-  v_virtual_list: (_, n, h, key, rows) => el().children(rows({start: 0, end: n})) };
-const exportsFor = { herdr: Object.keys(host), 'gpui-kit': ['View','div','svg','PathBuilder'], 'gpui-base': ['h_flex','v_flex','v_virtual_list'] };
+  InputState: { new: () => input }, Input: { new: el }, VirtualListScrollHandle: { new: () => ({ scroll_to_item(...args) { scrolls.push(args); } }) },
+  v_virtual_list: (id, n, h, key, rows) => el().id(id).children(rows({start: 0, end: n})) };
+const exportsFor = { herdr: Object.keys(host), 'gpui-kit': ['View','div','svg','PathBuilder'], 'gpui-base': ['h_flex','v_flex','v_virtual_list','Input','InputState','VirtualListScrollHandle'] };
 registerHooks({ resolve(name, context, next) {
   if (!(name in exportsFor)) return next(name, context);
   return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(`export const {${exportsFor[name]}} = globalThis.fixture;`) };
@@ -62,6 +69,9 @@ registerHooks({ resolve(name, context, next) {
 const { default: Graph } = await import('../mods/customer-git-graph/main.js');
 const cx = { spawn(fn) { tasks.push(fn(cx)); }, notify() {} };
 const view = new Graph();
+cx.focus_handle = () => ({ focus() {} });
+cx.stop_propagation = () => {};
+view.init(null,cx);
 const nodes = n => typeof n === 'string' ? [n] : [n, ...n.items.flatMap(nodes)];
 const render = () => nodes(view.render(cx));
 const text = () => render().filter(n => typeof n === 'string').join(' ');
@@ -96,6 +106,25 @@ for (const {args, options} of calls) {
   assert.equal(options.on, undefined);
   assert(args.includes('--no-lazy-fetch') && args.includes('GIT_ALLOW_PROTOCOL=') && args.includes('log'));
 }
+const find = id => render().find(n => n.idValue === id);
+const openPicker = () => find('find-ref').click(null, cx);
+const query = q => { input.set_value(q); input.handlers.change(null, cx); };
+assert(render().some(n => n.items?.includes('tag: v1') && n.ink === 'tag'), 'tag has its own themed badge');
+assert(render().some(n => n.items?.includes('v1') && n.ink === 'branch'), 'same-named branch has a different badge');
+assert(render().some(n => n.items?.includes('HEAD → main')), 'current branch stays marked');
+openPicker(); query('['); assert.match(text(), /Invalid regular expression/);
+query('^Root$'); assert.match(text(), /No matching refs/);
+query('^v1$'); assert.match(text(), /2 matching refs/);
+find('ref-picker').keydown({key:'down'},cx); input.handlers.submit(null,cx);
+const indexOf = hash => view.read.graph.commits.findIndex(c => c.hash === hash);
+assert.deepEqual(scrolls.at(-1), [indexOf(base),'center']);
+assert.equal(find('commit-' + base).background, 'selected');
+assert(text().includes('Left'), 'surrounding commits stay visible');
+openPicker(); query('^v1$'); find('ref-matches').itemClick('0',cx);
+assert.deepEqual(scrolls.at(-1), [indexOf(right),'center']);
+openPicker(); query('main'); find('ref-picker').keydown({key:'escape'},cx);
+assert(!find('ref-picker')); assert.equal(find('commit-' + right).background,'selected');
+assert.equal(calls.length,3); assert.equal(git('-C',repo,'rev-parse','HEAD'),tip);
 // An octopus merge can fill the entire window with lanes alone.
 const { layoutLanes } = await import('../mods/customer-git-graph/lanes.js');
 const commits = [{ hash: 'tip', parents: Array.from({length: 42}, (_, i) => String(i)), labels: [], subject: 'Wide merge' }];
@@ -104,7 +133,6 @@ const scroller = render().find(n => n.scrollX === true);
 assert(scroller && scroller.items[0].minimum >= 42 * 16 + 180, 'wide lanes must leave scrollable room for the subject');
 space.machine = 'remote';
 assert(!text().includes('Wide merge'), 'clear graph on remote focus');
-const find = id => render().find(n => n.idValue === id);
 assert.equal(find('graph-title').down, null);
 const close = find('graph-close');
 let stopped = false;

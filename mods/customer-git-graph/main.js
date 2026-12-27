@@ -1,6 +1,6 @@
 // Lane drawing adapted from rabeeh-ta/herdr-git-graph (see LICENSE).
 import { View, div, PathBuilder } from "gpui-kit";
-import { h_flex, v_flex, v_virtual_list } from "gpui-base";
+import { h_flex, v_flex, v_virtual_list, Input, InputState, VirtualListScrollHandle } from "gpui-base";
 import { checking, closeOverlay, exec, focused, props, setShared, spaces, theme } from "herdr";
 import { layoutLanes } from "./lanes.js";
 
@@ -23,15 +23,26 @@ async function history(cwd) {
     const [hash, ancestry, refs, subject] = fields.slice(i, i + 4);
     const parents = ancestry ? ancestry.split(" ") : [];
     if (!oid.test(hash) || !parents.every(p => oid.test(p)) || subject === undefined) throw new Error("Invalid history");
-    const labels = refs.split(", ").filter(r => /^(HEAD$|(?:HEAD -> )?refs\/(heads|remotes)\/|tag: refs\/tags\/)/.test(r))
-      .map(r => r.replace(/refs\/(heads|remotes|tags)\//, ""));
+    const labels = [];
+    for (const ref of refs.split(", ")) {
+      if (ref === "HEAD") { labels.push({ title: "HEAD" }); continue; }
+      const match = /^(HEAD -> )?(?:tag: )?refs\/(heads|remotes|tags)\/(.+)$/.exec(ref);
+      if (!match) continue;
+      const [, head, kind, name] = match, tag = kind === "tags";
+      labels.push({ name, tag, title: (head ? "HEAD → " : tag ? "tag: " : "") + name });
+    }
     commits.push({ hash, parents, labels, subject });
   }
   return { commits, ...layoutLanes(commits) };
 }
 
 const HEIGHT = 26, LANE = 16;
-function graphRow(graph, i, t) {
+function badge(ref, t) {
+  return div().flex_none().max_w(230).truncate().rounded(4).px(5).bg(t.raised)
+    .text_color(ref.tag ? t.ansi5 : t.accent).tooltip(ref.title).child(ref.title);
+}
+
+function graphRow(graph, i, t, selected) {
   const { lane, segments } = graph.rows[i], { labels, subject } = graph.commits[i];
   const colors = [t.ansi4, t.ansi2, t.ansi5, t.ansi3, t.ansi6, t.ansi1];
   const color = j => colors[j % colors.length] ?? t.accent;
@@ -42,17 +53,86 @@ function graphRow(graph, i, t) {
     const line = a === b ? p.line_to(x(b), bottom) : p.cubic_bezier_to(x(b), bottom, x(a), mid, x(b), mid);
     return window.paint_path(line.build(), color(c)).absolute().top(0).left(0).size_full();
   });
-  return h_flex().h(HEIGHT).px(8).gap(6).items_center().text_size(12).overflow_hidden()
+  const row = h_flex().id(`commit-${graph.commits[i].hash}`).w_full().h(HEIGHT).px(8).gap(6).items_center().text_size(12).overflow_hidden();
+  if (i === selected) row.bg(t.selected);
+  return row
     .child(div().relative().flex_none().w(x(graph.width)).h(HEIGHT).children(paths)
       .child(div().absolute().left(x(lane) - 4).top(HEIGHT / 2 - 4).size(8).rounded(4).bg(color(lane))))
-    .children(labels.length ? [div().flex_none().max_w(230).truncate().rounded(4).px(5).bg(t.selected).text_color(t.foreground).child(labels.join(", "))] : [])
+    .children(labels.map(ref => badge(ref, t)))
     .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(subject));
 }
 
 export default class GitGraph extends View {
+  init(_props, cx) {
+    this.historyScroll = VirtualListScrollHandle.new();
+    this.resultScroll = VirtualListScrollHandle.new();
+    this.handle = cx.focus_handle();
+    this.input = InputState.new({ placeholder: "Regex on branch or tag name" });
+    this.input.on("change", (_e, cx) => { if (this.picker) this.filter(cx); });
+    this.input.on("submit", (_e, cx) => this.jump(this.picker?.matches[this.at], cx));
+  }
+
+  filter(cx) {
+    const matches = [], query = this.input.value();
+    let error;
+    try {
+      const re = new RegExp(query);
+      this.read.graph.commits.forEach(({ labels }, index) => {
+        for (const ref of labels) if (ref.name && re.test(ref.name)) matches.push({ ref, index });
+      });
+    } catch { error = "Invalid regular expression"; }
+    this.picker = { matches, error };
+    this.at = 0;
+    if (matches.length) this.resultScroll.scroll_to_item(0, "top");
+    cx.notify();
+  }
+
+  dismiss(cx) {
+    this.picker = null;
+    this.input.blur();
+    this.handle.focus();
+    cx.notify();
+  }
+
+  jump(match, cx) {
+    if (!match) return;
+    this.selected = match.index;
+    this.dismiss(cx);
+    this.historyScroll.scroll_to_item(match.index, "center");
+  }
+
+  refPicker(graph, t) {
+    const { matches, error } = this.picker;
+    const panel = v_flex().id("ref-picker").flex_none().px(10).py(4).gap(3).bg(t.popover)
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") this.dismiss(cx);
+        else if (matches.length && (e.key === "up" || e.key === "down")) {
+          this.at = (this.at + (e.key === "up" ? -1 : 1) + matches.length) % matches.length;
+          this.resultScroll.scroll_to_item(this.at, "center");
+          cx.notify();
+        } else return;
+        cx.stop_propagation();
+      })
+      .child(Input.new(this.input).h(30).text_color(t.foreground))
+      .child(div().text_size(11).text_color(t.muted).child(error ?? (matches.length ? `${matches.length} matching refs · ↑↓ choose · Enter to jump · Esc to cancel` : "No matching refs")));
+    if (!matches.length) return panel;
+    return panel.child(v_virtual_list("ref-matches", matches.length, HEIGHT, i => String(i), range =>
+      matches.slice(range.start, range.end).map((match, j) => {
+        const i = range.start + j, { hash, subject } = graph.commits[match.index];
+        const row = h_flex().id(`ref-result-${i}`).h(HEIGHT).items_center().gap(6).px(6).cursor_pointer()
+          .hover(el => el.bg(t.hover));
+        if (i === this.at) row.bg(t.selected);
+        return row.child(badge(match.ref,t)).child(div().text_color(t.dim).child(hash.slice(0,7)))
+          .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(subject));
+      })).on_item_click((key, cx) => this.jump(matches[Number(key)], cx))
+      .track_scroll(this.resultScroll).h(Math.min(matches.length, 5) * HEIGHT));
+  }
+
   render(cx) {
     const t = theme(), overlay = props()?.overlay, cwd = checking() ? null : localFolder();
     if (this.read?.cwd !== cwd) {
+      this.picker = null;
+      this.selected = -1;
       const read = this.read = { cwd, message: cwd ? "Loading history…" : "Focus a local terminal to view its history." };
       if (cwd) cx.spawn(async cx => {
         try {
@@ -65,16 +145,29 @@ export default class GitGraph extends View {
       });
     }
     const { graph, message } = this.read;
-    return v_flex().size_full().bg(t.surface)
+    const root = v_flex().size_full().bg(t.surface)
       .child(h_flex().id("graph-title").h(36).flex_none().px(12).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().font_semibold().text_color(t.foreground).child("Git Graph"))
         .child(div().id("graph-close").p(4).rounded(5).text_color(t.muted).cursor_pointer().hover(el => el.bg(t.hover).text_color(t.foreground))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-          .on_click(() => { setShared("customer-graph-open", false); closeOverlay(overlay); }).child("×")))
-      .child(graph?.commits.length ? div().id("graph-scroll").flex_1().min_h(0).overflow_x_scrollbar()
+          .on_click(() => { setShared("customer-graph-open", false); closeOverlay(overlay); }).child("×")));
+    if (graph?.commits.length) {
+      const toggle = (_e, cx) => {
+        if (this.picker) return this.dismiss(cx);
+        this.input.set_value("");
+        this.filter(cx);
+        this.input.focus();
+      };
+      root.child(div().id("find-ref").track_focus(this.handle).tab_stop(true).flex_none().px(12).py(4)
+        .text_color(t.accent).cursor_pointer().hover(el => el.bg(t.hover)).on_click(toggle)
+        .on_key_down((e, cx) => { if (e.key === "enter" || e.key === "space") { cx.stop_propagation(); toggle(e, cx); } })
+        .accessibility_label("Find branch or tag").child("Find branch or tag…"));
+    }
+    if (this.picker) root.child(this.refPicker(graph, t));
+    return root.child(graph?.commits.length ? div().id("graph-scroll").flex_1().min_h(0).overflow_x_scrollbar()
         .child(div().w_full().min_w(graph.width * LANE + 460).h_full().child(
           v_virtual_list("commit-history", graph.commits.length, HEIGHT, i => graph.commits[i].hash,
-            range => graph.rows.slice(range.start, range.end).map((_, j) => graphRow(graph, range.start + j, t))).size_full()))
+            range => graph.rows.slice(range.start, range.end).map((_, j) => graphRow(graph, range.start + j, t, this.selected))).track_scroll(this.historyScroll).size_full()))
         : div().p(12).text_color(t.muted).child(message));
   }
 }
