@@ -1,21 +1,28 @@
 // Lane drawing adapted from rabeeh-ta/herdr-git-graph (see LICENSE).
 import { View, div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex, v_virtual_list, Input, InputState, VirtualListScrollHandle } from "gpui-base";
-import { checking, closeOverlay, exec, focused, props, setShared, spaces, theme } from "herdr";
+import { checking, closeOverlay, exec, focused, props, settings, setShared, spaces, theme } from "herdr";
 import { layoutLanes } from "./lanes.js";
 
-function localFolder() {
+function localRepo() {
   const f = focused();
-  if (!f?.terminal || f.terminal.includes("/") || f.shown?.includes("/") || !f.cwd?.startsWith("/")) return null;
-  return spaces().some(s => s.active && s.id === f.space && s.machine === null) ? f.cwd : null;
+  if (!f?.terminal || !f.cwd?.startsWith("/")) return null;
+  const space = spaces().find(s => s.active && s.id === f.space);
+  if (!space) return null;
+  const qualified = [f.terminal, f.shown].filter(id => id?.includes("/"));
+  // Herdr qualifies its local Linux guest as wsl when a distro is configured.
+  const on = (space.machine === "wsl" || qualified.length) && settings()?.wsl ? "wsl" : undefined;
+  if (space.machine !== null && space.machine !== on) return null;
+  if (qualified.some(id => !on || !id.startsWith("wsl/"))) return null;
+  return { cwd: f.cwd, on };
 }
 
-async function history(cwd) {
+async function history(cwd, on) {
   // Don't inherit a different GIT_DIR, transport helpers or a caller's Git configuration.
   const result = await exec("/usr/bin/env", ["-i", "GIT_ALLOW_PROTOCOL=", "GIT_CONFIG_NOSYSTEM=1",
     "git", "--no-lazy-fetch", "--no-optional-locks", "log", "--no-show-signature", "--no-notes", "--no-patch",
     "--date-order", "-n300", "--decorate=full", "-z", "--format=%H%x00%P%x00%D%x00%s",
-    "--branches", "--tags", "--remotes", "--ignore-missing", "HEAD", "--"], { cwd, timeout: 5000 });
+    "--branches", "--tags", "--remotes", "--ignore-missing", "HEAD", "--"], { cwd, on, timeout: 5000 });
   if (result.code !== 0) throw new Error("Git log unavailable");
   const fields = result.stdout.split("\0"), commits = [];
   const oid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -132,14 +139,15 @@ export default class GitGraph extends View {
   }
 
   render(cx) {
-    const t = theme(), overlay = props()?.overlay, focusedCwd = checking() ? null : localFolder(), cwd = this.frozen ?? focusedCwd;
-    if (this.read?.cwd !== cwd) {
+    const t = theme(), overlay = props()?.overlay, repo = this.frozen ?? (checking() ? null : localRepo());
+    const cwd = repo?.cwd ?? null, on = repo?.on;
+    if (this.read?.cwd !== cwd || this.read?.on !== on) {
       this.picker = null;
       this.selected = -1;
-      const read = this.read = { cwd, message: cwd ? "Loading history…" : "Focus a local terminal to view its history." };
+      const read = this.read = { cwd, on, message: cwd ? "Loading history…" : "Focus a local terminal to view its history." };
       if (cwd) cx.spawn(async cx => {
         try {
-          read.graph = await history(cwd);
+          read.graph = await history(cwd, on);
           read.message = "No commits yet.";
         } catch {
           read.message = "Cannot read history. Check the focused Git repository and Git installation.";
@@ -156,7 +164,7 @@ export default class GitGraph extends View {
       cx.notify();
     };
     const freeze = (_e, cx) => {
-      this.frozen = this.frozen ? null : read.cwd;
+      this.frozen = this.frozen ? null : repo;
       cx.notify();
     };
     const control = (id, title, hint, handle, action, disabled = false, pressed = false, color = t.accent) =>

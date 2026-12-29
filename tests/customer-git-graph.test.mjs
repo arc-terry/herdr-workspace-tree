@@ -23,11 +23,12 @@ for (const [ref, hash] of [['heads/main', tip], ['heads/topic', right], ['remote
 }
 writeFileSync(join(repo, 'untracked'), 'No working tree');
 const space = { id: 's', active: true, machine: null, folder: repo };
-let focus = { space: 's', terminal: 't1', cwd: repo }, checking = true, suspend;
+let focus = { space: 's', terminal: 't1', cwd: repo }, checking = true, suspend, wsl;
 const calls = [], tasks = [], closed = [], shared = {};
 let palette = { accent: 'branch', ansi5: 'tag', ansi6: 'remote', selected: 'selected' };
 const host = {
   checking: () => checking, focused: () => focus, spaces: () => [space], theme: () => palette,
+  settings: () => ({ wsl }),
   props: () => ({ overlay: 'graph' }), closeOverlay: id => closed.push(id), setShared: (k,v) => { shared[k] = v; },
   async exec(cmd, args, options) {
     calls.push({cmd, args, options});
@@ -208,7 +209,7 @@ render(); await tasks.at(-1);
 assert.equal(calls.length, 7, 'keyboard refresh issues one read');
 const frozenForClose = find('graph-freeze');
 frozenForClose.click(null, cx);
-assert.equal(view.frozen, repo, 'Freeze stores only the displayed repository');
+assert.deepEqual(view.frozen, { cwd: repo, on: undefined }, 'Freeze stores the displayed repository and its machine route');
 const close = find('graph-close');
 let stopped = false;
 close.down(null, { stop_propagation() { stopped = true; } });
@@ -227,4 +228,41 @@ space.machine = 'remote';
 assert(!text().includes('Wide merge'), 'clear graph on remote focus');
 assert(find('graph-refresh').disabledValue, 'Refresh is disabled on remote focus');
 assert.equal(find('graph-title').down, null);
-console.log('PASS: local committed merge graph, no fallback, stale reads, drag and close');
+// A qualified WSL terminal is local only when Herdr has WSL enabled.
+space.id = 'wsl/s';
+space.machine = 'wsl';
+focus = { ...local, space: space.id, terminal: 'wsl/t1' };
+const wslFocus = focus;
+const beforeWsl = calls.length;
+assert.match(text(), /Focus a local terminal/);
+assert.equal(calls.length, beforeWsl);
+wsl = 'Ubuntu';
+assert.match(text(), /Loading history/);
+await tasks.at(-1);
+assert.match(text(), /Merge • café/);
+assert.equal(calls.at(-1).options.on, 'wsl');
+
+find('graph-freeze').click(null, cx);
+space.id = local.space;
+space.machine = null;
+focus = local;
+find('graph-refresh').click(null, cx);
+assert.match(text(), /Loading history/);
+await tasks.at(-1);
+assert.equal(calls.at(-1).options.on, 'wsl', 'frozen refresh stays in WSL');
+find('graph-freeze').click(null, cx);
+assert.match(text(), /Loading history/, 'same cwd on another machine is a new read');
+await tasks.at(-1);
+assert.equal(calls.at(-1).options.on, undefined);
+
+space.id = wslFocus.space;
+space.machine = 'wsl';
+focus = { ...wslFocus, shown: 'remote/t2' };
+const beforeRemote = calls.length;
+assert.match(text(), /Focus a local terminal/);
+assert.equal(calls.length, beforeRemote, 'an active WSL space cannot make a remote replacement local');
+focus = wslFocus;
+space.machine = 'remote';
+assert.match(text(), /Focus a local terminal/);
+assert.equal(calls.length, beforeRemote, 'WSL addresses do not allow a remote space');
+console.log('PASS: local and WSL Git Graph, remote exclusion, stale reads, freeze, drag and close');
