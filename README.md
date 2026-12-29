@@ -4,7 +4,7 @@ Navigate Machines, Spaces, and the Forest tab/agent/shell tree from one sidebar.
 
 ![Spaces Tree with a floating Git Graph showing merges in the Atlas demo project](preview.png)
 
-See the [v0.16.0 release notes](docs/releases/v0.16.0.md) for Git Graph’s Freeze control, branch colors, and how to upgrade from v0.15.0.
+See the [v0.16.1 release notes](docs/releases/v0.16.1.md) for the Windows WSL Git Graph fix and upgrade instructions.
 
 ## Install
 
@@ -28,7 +28,7 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 - Selecting a different space reveals its active tab and folds the other visible spaces. Re-clicking the active space does not reset Forest. If the selected machine is loading or unavailable, Forest shows that status instead of another machine’s terminals.
 - Forest headings select their space or tab by ID; their chevrons fold without navigating. Herdr marks results seen when you look at them, which can include restoring focus when you return to a Space. Finished counts follow Herdr; individual finished agents still use a dot. Child agents nest under their parent; shells stay alongside root agents and show the same elapsed-status suffix. Select a terminal to focus its pane, or peek if it has no pane. The narrow rail shows agent addresses only.
 - When terminal focus changes, Forest reveals and scrolls to that terminal’s row if it’s in the current scope. Terminal IDs are bold and use the theme’s accent color.
-- **Git Graph** beside **+** replaces Files and Changes. Focus a local terminal inside a Git repository and click to open. Drag the header to move it; click **×** or **Git Graph** to close. Herdr remembers the position. There’s no right dock.
+- **Git Graph** beside **+** replaces Files and Changes. Focus a local terminal inside a Git repository and click to open. On Windows, this includes terminals in Herdr’s configured WSL distro. Drag the header to move it; click **×** or **Git Graph** to close. Herdr remembers the position. There’s no right dock.
 - **Find branch or tag…** searches ref names in the loaded history with a case-sensitive regex. For example, `^v0\.9\.0$` finds that exact release tag. Click a result or use ↑/↓ and Enter to jump to its commit without checking it out. Escape cancels. Local branches, remote-tracking branches, and `tag:` badges use distinct theme colors.
 - The graph shows up to 300 commits with branch and tag labels and subjects. It normally follows the focused folder. Click **Freeze** to keep the displayed repository while using another terminal. **Refresh** rereads that repository, even when frozen. **Unfreeze** resumes following focus; closing the graph also clears Freeze. Remote-tracking branches are local snapshots. The graph never connects to a remote machine, fetches, updates itself, shows diffs or changes the repository. It needs a POSIX host with `/usr/bin/env` and a system Git supporting `--no-lazy-fetch`.
 
