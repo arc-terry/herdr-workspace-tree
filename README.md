@@ -32,9 +32,9 @@ In Herdr, select **Settings → Look → Layout → Spaces Tree**. Installation 
 - **Find branch or tag…** searches ref names in the loaded history with a case-sensitive regex. For example, `^v0\.9\.0$` finds that exact release tag. Click a result or use ↑/↓ and Enter to jump to its commit without checking it out. Escape cancels. Local branches, remote-tracking branches, and `tag:` badges use distinct theme colors.
 - The graph shows up to 300 commits with branch and tag labels and subjects. It normally follows the focused folder. Click **Freeze** to keep the displayed repository while using another terminal. **Refresh** rereads that repository, even when frozen. **Unfreeze** resumes following focus; closing the graph also clears Freeze. Remote-tracking branches are local snapshots. The graph never connects to a remote machine, fetches, updates itself, shows diffs or changes the repository. It needs a POSIX host with `/usr/bin/env` and a system Git supporting `--no-lazy-fetch`.
 
-### Optional Pi todos
+### Optional Pier Todos
 
-Spaces Tree works without a Pi package. If you want Todos, use the [`pi-pier` publisher from arc-terry’s Pier fork](https://github.com/arc-terry/pier/tree/88a0a354d76f08ff93b0460a615792e3b296531f). **Ask before installing the fork or enabling sharing for another user.** The layout does neither. If you already use `pi-pier`, check your Pi packages first rather than loading two copies.
+Spaces Tree works without a Pi package. If you want Pier Todos, use the [`pi-pier` publisher from arc-terry’s Pier fork](https://github.com/arc-terry/pier/tree/88a0a354d76f08ff93b0460a615792e3b296531f). **Ask before installing the fork or enabling sharing for another user.** The layout does neither. If you already use `pi-pier`, check your Pi packages first rather than loading two copies.
 
 ```sh
 pi install git:github.com/arc-terry/pier@88a0a354d76f08ff93b0460a615792e3b296531f
@@ -43,7 +43,7 @@ PI_HERDR_TODO_LABEL=1 pi  # start a new Pi session in Herdr with sharing enabled
 
 The fork publishes `pier.todo.v1`. **Other Core clients can read the full task text and blockers.** Leave sharing off for sensitive lists.
 
-**Todos 2/5** appears beside Git Graph when the focused terminal has a valid snapshot. Progress excludes abandoned tasks. Click to open the read-only window, drag the header, and click a phase to fold it. **Pin** keeps the window on that terminal while the toolbar follows focus. **Unpin** resumes following. Close with **×** or the toolbar button. Empty or oversized lists (over 16 KiB of UTF-8 JSON) have no snapshot; after a crash, a label may be stale. Edit tasks in Pi.
+**Pier Todos 2/5** appears beside Git Graph when the focused terminal has a valid snapshot. Progress excludes abandoned tasks. Click to open the read-only window, drag the header, and click a phase to fold it. **Pin** keeps the window on that terminal while the toolbar follows focus. **Unpin** resumes following. Close with **×** or the toolbar button. Empty or oversized lists (over 16 KiB of UTF-8 JSON) have no snapshot; after a crash, a label may be stale. Edit tasks in Pi.
 
 ## Uninstall
 

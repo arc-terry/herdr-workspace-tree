@@ -48,7 +48,8 @@ done
 
 # Match complete historical inventories, never a mix of current and retired paths.
 record_mods() {
-  for mods in "$customer_mods" 'customer-agents customer-machines customer-spaces customer-tabs customer-git-graph'; do
+  graph_mods='customer-agents customer-machines customer-spaces customer-tabs customer-git-graph'
+  for mods in "$customer_mods" "$graph_mods customer-todos" "$graph_mods"; do
     if [ "$paths" = "$(layout_files $mods)" ]; then
       printf '%s\n' "$mods"
       return

@@ -14,7 +14,7 @@ const host = {
     const index = state.overlays.findIndex((current) => current.key === spec.key);
     if (index >= 0) state.overlays[index] = spec;
     else state.overlays.push(spec);
-    return spec.mod === 'customer-todos' ? 'todos-overlay' : 'graph-overlay';
+    return spec.mod === 'customer-pier-todos' ? 'todos-overlay' : 'graph-overlay';
   },
   closeOverlay(id) { state.closed.push(id); },
   theme: () => ({ chrome: 'chrome', border: 'border', dim: 'dim', foreground: 'foreground', hover: 'hover', selected: 'selected', raised: 'raised' }),
@@ -98,15 +98,17 @@ const remote = terminal('lab/t1', snapshot(items));
 state.terminals = [local, remote, { address: 'other', state: 'live', get labels() { throw Error('unrelated label read'); } }];
 state.focus = { terminal: 't1', shown: 'lab/t1' };
 const toolbar = () => find(render(), 'todos');
-assert.match(text(toolbar()), /Todos 1\/4/);
+assert.equal(text(toolbar()), 'Pier Todos 1/4');
+assert.ok(toolbar().calls.some(([key, [label]]) => key === 'accessibility_label' && label === 'Pier Todos 1/4'));
+assert.ok(toolbar().calls.some(([key, [hint]]) => key === 'tooltip' && hint === 'Inspect Pier Todos for the focused terminal'));
 click(toolbar());
-assert.deepEqual(state.overlays.at(-1), { mod: 'customer-todos', kind: 'window', key: 'customer-todos', width: 400, height: 480 });
-const { default: Todos } = await import('../mods/customer-todos/main.js');
-const inspector = new Todos();
+assert.deepEqual(state.overlays.at(-1), { mod: 'customer-pier-todos', kind: 'window', key: 'customer-pier-todos', width: 400, height: 480 });
+const { default: CustomerPierTodos } = await import('../mods/customer-pier-todos/main.js');
+const inspector = new CustomerPierTodos();
 inspector.init();
 const panel = () => inspector.render();
 const body = () => text(panel());
-assert.match(body(), /lab\/t1.*1\/4.*Build.*Compile.*Check 🧪.*Release.*Ship.*Await approval.*Write docs.*Retired/);
+assert.match(body(), /^Pier Todos lab\/t1.*1\/4.*Build.*Compile.*Check 🧪.*Release.*Ship.*Await approval.*Write docs.*Retired/);
 assert.doesNotMatch(body(), /Local only/);
 assert.ok(find(panel(), 'todos-scroll').calls.some(([key]) => key === 'overflow_y_scrollbar'));
 click(find(panel(), 'phase-0'));
@@ -124,17 +126,20 @@ click(find(panel(), 'todos-pin'));
 assert.match(body(), /Local only/);
 state.focus = null;
 assert.doesNotMatch(body(), /Local only/);
+assert.equal(text(toolbar()), 'Pier Todos');
+assert.ok(toolbar().calls.some(([key, [hint]]) => key === 'tooltip' && hint === 'Close Pier Todos'));
 click(toolbar()); // can close even with no snapshot
 assert.equal(state.closed.at(-1), 'todos-overlay');
 assert.equal(toolbar(), undefined);
 state.focus = { terminal: 't1' };
 click(toolbar());
 const close = find(panel(), 'todos-close');
+for (const prop of ['tooltip', 'accessibility_label']) assert.ok(close.calls.some(([key, [label]]) => key === prop && label === 'Close Pier Todos'));
 let stopped = false;
 close.onMouseDown(null, { stop_propagation() { stopped = true; } });
 assert.ok(stopped);
 click(close);
-assert.equal(state.shared['customer-todos-open'], false);
+assert.equal(state.shared['customer-pier-todos-open'], false);
 assert.equal(state.shared['customer-graph-open'], true);
 assert.deepEqual(state.runs, []);
 assert.doesNotMatch(JSON.stringify(state.shared), /lab\/t1|Ship|Local only/);
@@ -156,4 +161,4 @@ for (const raw of [null, '{', 'null', snapshot([]), valid.replace('"version":1',
   assert.match(body(), /No todo snapshot/);
   assert.doesNotMatch(body(), /Compile|Local only|summary only|Axxx/);
 }
-console.log('PASS: read-only Todos, exact focus, pin, phases, updates, invalidation and close');
+console.log('PASS: read-only Pier Todos, exact focus, pin, phases, updates, invalidation and close');

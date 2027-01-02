@@ -8,7 +8,7 @@ For each feature, branch from `main`, implement and verify the change in its wor
 
 - Change [`layouts/spaces-tree.json`](layouts/spaces-tree.json) to adjust the position or size of a panel.
 - Change [`mods/customer-agents/`](mods/customer-agents/) for the Workspace sidebar or [`mods/customer-tabs/`](mods/customer-tabs/) for the top bar. The floating graph, draggable header and close button are in [`mods/customer-git-graph/`](mods/customer-git-graph/). Use synthetic Git repositories for tests.
-- The read-only inspector lives in [`mods/customer-todos/`](mods/customer-todos/). Herdr isolates each mod, so keep its `todoItems` checks aligned with `customer-tabs`. Run `node tests/customer-tabs.test.mjs` for synthetic labels, focus and pinning.
+- The read-only Pier Todos inspector lives in [`mods/customer-pier-todos/`](mods/customer-pier-todos/). Herdr isolates each mod, so keep its `todoItems` checks aligned with `customer-tabs`. Run `node tests/customer-tabs.test.mjs` for synthetic labels, focus and pinning.
 - Add or update the matching test in [`tests/`](tests/). For example, after changing Workspace rows, run `node tests/custom-tree.test.mjs` with Node 24. See [maintainer notes](docs/maintaining.md) for the full suite and prerequisites.
 
 Edit the tracked files, not their generated copies in `.herdr-dev/` or `dist/`. No package install is needed to preview a change.

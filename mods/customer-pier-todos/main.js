@@ -43,7 +43,7 @@ function progress(items) {
   return `${done}/${total}`;
 }
 
-export default class CustomerTodos extends View {
+export default class CustomerPierTodos extends View {
   init() {
     this.pin = null;
     this.folded = new Set();
@@ -60,11 +60,11 @@ export default class CustomerTodos extends View {
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(title);
     const root = v_flex().size_full().bg(t.surface).text_size(12).text_color(t.foreground)
       .child(h_flex().h(36).flex_none().px(10).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().font_semibold().child("Todos"))
+        .child(div().font_semibold().child("Pier Todos"))
         .child(div().flex_1().min_w(0).truncate().text_color(this.pin ? t.accent : t.muted).child(address ?? ""))
         .when(Boolean(items || this.pin), el => el.child(button("todos-pin", this.pin ? "Unpin" : "Pin",
           this.pin ? "Follow focus" : `Pin to ${address}`, (_e, cx) => { this.pin = this.pin ? null : address; cx.notify(); })))
-        .child(button("todos-close", "×", "Close Todos", () => { setShared("customer-todos-open", false); closeOverlay(overlay); })));
+        .child(button("todos-close", "×", "Close Pier Todos", () => { setShared("customer-pier-todos-open", false); closeOverlay(overlay); })));
     if (!items) return root.child(div().p(14).text_color(t.muted).child("No todo snapshot available."));
 
     const phases = new Map();

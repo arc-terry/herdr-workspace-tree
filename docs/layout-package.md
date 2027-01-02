@@ -14,7 +14,7 @@ Create a portable local distribution of the `spaces-tree` layout. It must instal
 `./scripts/package-layout.sh` creates `dist/customer-layout.tar.gz`. The archive contains:
 
 - `layouts/spaces-tree.json`
-- `mods/customer-agents/`, `mods/customer-machines/`, `mods/customer-spaces/`, `mods/customer-tabs/`, `mods/customer-git-graph/`, `mods/customer-todos/` (`main.js` and `mod.json` for each, plus `lanes.js`, `graph.svg`, `LICENSE` and `LICENSE-lucide.txt` for the graph)
+- `mods/customer-agents/`, `mods/customer-machines/`, `mods/customer-spaces/`, `mods/customer-tabs/`, `mods/customer-git-graph/`, `mods/customer-pier-todos/` (`main.js` and `mod.json` for each, plus `lanes.js`, `graph.svg`, `LICENSE` and `LICENSE-lucide.txt` for the graph)
 - `install.sh`, `uninstall.sh`, `inventory.sh`, `manifest.txt`, and `README.md`
 - `LICENSE`, `NOTICE.md` and `HERDR-LICENSE.txt` (distribution documentation, not installed into the app home)
 

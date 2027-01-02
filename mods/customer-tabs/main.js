@@ -24,7 +24,7 @@ function label(tab, lead) {
   return (tab.name === prog || !tab.named) && telling ? live : base;
 }
 
-// Herdr isolates mod imports. Keep this wire check in sync with customer-todos.
+// Herdr isolates mod imports. Keep this wire check in sync with customer-pier-todos.
 function todoItems(address) {
   if (!address) return null;
   const raw = terminals().find(t => t.address === address && t.state === "live" && t.pid !== null)?.labels?.["pier.todo.v1"];
@@ -119,8 +119,8 @@ export default class CustomerTabs extends View {
       .on_click(() => this.toggle("customer-git-graph", "customer-graph-open", 680, 460)).child(svg("mods/customer-git-graph/graph.svg").size(14)).child("Git Graph");
     const focus = focused();
     const items = todoItems(focus?.shown ?? focus?.terminal);
-    const open = this.overlays["customer-todos"] && shared("customer-todos-open");
-    const todos = items ? `Todos ${items.filter(i => i.status === "completed").length}/${items.filter(i => i.status !== "abandoned").length}` : "Todos";
+    const open = this.overlays["customer-pier-todos"] && shared("customer-pier-todos-open");
+    const todos = items ? `Pier Todos ${items.filter(i => i.status === "completed").length}/${items.filter(i => i.status !== "abandoned").length}` : "Pier Todos";
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
@@ -131,8 +131,8 @@ export default class CustomerTabs extends View {
       .child(graphButton)
       .when(Boolean(items || open), el => el.child(div().id("todos").h(26).px(8).flex_none().flex().items_center().rounded(6)
         .text_size(12).text_color(open ? t.accent : t.muted).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
-        .accessibility_label(todos).tooltip(open ? "Close Todos" : "Inspect focused terminal’s todos")
-        .on_mouse_down("left", stop).on_click(() => this.toggle("customer-todos", "customer-todos-open", 400, 480)).child(todos)))
+        .accessibility_label(todos).tooltip(open ? "Close Pier Todos" : "Inspect Pier Todos for the focused terminal")
+        .on_mouse_down("left", stop).on_click(() => this.toggle("customer-pier-todos", "customer-pier-todos-open", 400, 480)).child(todos)))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));

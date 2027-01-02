@@ -13,5 +13,5 @@ mods/customer-git-graph/graph.svg
 mods/customer-git-graph/lanes.js
 mods/customer-git-graph/LICENSE
 mods/customer-git-graph/LICENSE-lucide.txt
-mods/customer-todos/main.js
-mods/customer-todos/mod.json
+mods/customer-pier-todos/main.js
+mods/customer-pier-todos/mod.json

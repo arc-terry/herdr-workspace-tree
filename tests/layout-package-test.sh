@@ -83,7 +83,7 @@ customer-layout/mods/
 customer-layout/uninstall.sh
 EOF
 graph_mods='customer-agents customer-machines customer-spaces customer-tabs customer-git-graph'
-mods="$graph_mods customer-todos"
+mods="$graph_mods customer-pier-todos"
 graph_files='graph.svg lanes.js LICENSE LICENSE-lucide.txt'
 printf 'customer-layout/mods/customer-git-graph/%s\n' $graph_files >> "$TMP/expected-archive"
 for mod in $mods; do
@@ -119,9 +119,23 @@ for mod in $mods; do
 done
 HOME="$fake_home" HERDR_APP_HOME="$roundtrip" "$package/uninstall.sh"
 snapshot "$roundtrip" > "$TMP/roundtrip.after"
-grep -Ev '^(dir ./mods/customer-(agents|machines|spaces|tabs|git-graph|todos)$|file ./mods/customer-(agents|machines|spaces|tabs|git-graph|todos)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
+grep -Ev '^(dir ./mods/customer-(agents|machines|spaces|tabs|git-graph|pier-todos)$|file ./mods/customer-(agents|machines|spaces|tabs|git-graph|pier-todos)/(gpui-kit\.d\.ts|jsconfig\.json) )' "$TMP/roundtrip.after" > "$TMP/roundtrip.after-owned"
 cmp -s "$TMP/roundtrip.before" "$TMP/roundtrip.after-owned" || fail "round trip changed original paths, bytes, or links outside Herdr-generated mod state"
 [ ! -e "$roundtrip/.herdr-customer-layout" ] && [ ! -L "$roundtrip/.herdr-customer-layout" ] || fail "round trip left installer metadata"
+
+# Upgrade a pre-rename install: remove its owned metadata but retain its edited source.
+rename_home="$TMP/rename/app-home"
+old=$(extract_package "$TMP/rename/extract")
+mv "$old/mods/customer-pier-todos" "$old/mods/customer-todos"
+printf "customer_mods='%s customer-todos'\n" "$graph_mods" >> "$old/inventory.sh"
+(. "$old/inventory.sh"; layout_files $customer_mods) > "$old/manifest.txt"
+HERDR_APP_HOME="$rename_home" "$old/install.sh"
+printf '// user edit\n' >> "$rename_home/mods/customer-todos/main.js"
+HERDR_APP_HOME="$rename_home" "$package/uninstall.sh"
+[ ! -e "$rename_home/mods/customer-todos/mod.json" ] || fail 'kept retired mod metadata'
+HERDR_APP_HOME="$rename_home" "$package/install.sh"
+grep -q '// user edit' "$rename_home/mods/customer-todos/main.js" || fail 'lost retired mod edit'
+[ -f "$rename_home/mods/customer-pier-todos/mod.json" ] || fail 'renamed mod missing after upgrade'
 
 # Upgrade the last Graph-only inventory without removing user edits.
 graph_home="$TMP/graph/app-home"
@@ -130,7 +144,7 @@ old=$(extract_package "$TMP/graph/extract")
 printf "customer_mods='%s'\n" "$graph_mods" >> "$old/inventory.sh"
 (. "$old/inventory.sh"; layout_files $customer_mods) > "$old/manifest.txt"
 HERDR_APP_HOME="$graph_home" "$old/install.sh"
-[ ! -e "$graph_home/mods/customer-todos" ] || fail 'unexpected Todos in old fixture'
+[ ! -e "$graph_home/mods/customer-pier-todos" ] || fail 'unexpected Pier Todos in old fixture'
 printf '// edited\n' >> "$graph_home/mods/customer-git-graph/main.js"
 HERDR_APP_HOME="$graph_home" "$package/uninstall.sh"
 grep -q '// edited' "$graph_home/mods/customer-git-graph/main.js" || fail 'lost graph edit'
