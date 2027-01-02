@@ -4,7 +4,7 @@ Navigate Machines, Spaces, and the Forest tab/agent/shell tree from one sidebar.
 
 ![Spaces Tree with a floating Git Graph showing merges in the Atlas demo project](preview.png)
 
-See the [v0.16.1 release notes](docs/releases/v0.16.1.md) for the Windows WSL Git Graph fix and upgrade instructions.
+See the [v0.16.2 release notes](docs/releases/v0.16.2.md) for the Pier Todos rename and upgrade instructions.
 
 ## Install
 
